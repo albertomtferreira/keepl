@@ -90,36 +90,46 @@ test("the service worker shows a pushed reminder", async ({
       if (active) resolve(active.registrationId);
     }),
   );
+  await client.send("BackgroundService.startObserving", {
+    service: "pushMessaging",
+  });
+  await client.send("BackgroundService.setRecording", {
+    service: "pushMessaging",
+    shouldRecord: true,
+  });
   await client.send("ServiceWorker.enable");
   await page.goto("/login");
   const registrationId = await registration;
-  const shown = (data: string, tag: string) =>
-    client
-      .send("ServiceWorker.deliverPushMessage", {
-        origin: "http://127.0.0.1:3100",
-        registrationId,
-        data,
-      })
-      .then(() =>
-        expect
-          .poll(() =>
-            page.evaluate(
-              async (wanted) =>
-                (
-                  await (
-                    await navigator.serviceWorker.ready
-                  ).getNotifications({ tag: wanted })
-                ).map(({ title, body }) => ({ title, body })),
-              tag,
-            ),
-          )
-          .toHaveLength(1),
-      );
-  await shown(
-    JSON.stringify({ title: "Ana", body: "Today", url: "/", tag: "one" }),
-    "one",
-  );
-  await shown("not json", "keepl");
+  const shown = async (data: string, tag: string) => {
+    // Chrome forgets a notification that is listed while it is being shown, so
+    // wait until the worker has finished instead of polling.
+    const completed = new Promise<void>((resolve) =>
+      client.on(
+        "BackgroundService.backgroundServiceEventReceived",
+        ({ backgroundServiceEvent: { eventName } }) => {
+          if (eventName === "Push event completed") resolve();
+        },
+      ),
+    );
+    await client.send("ServiceWorker.deliverPushMessage", {
+      origin: "http://127.0.0.1:3100",
+      registrationId,
+      data,
+    });
+    await completed;
+    return page.evaluate(async (wanted) => {
+      const ready = await navigator.serviceWorker.ready;
+      const notifications = await ready.getNotifications({ tag: wanted });
+      return notifications.map(({ title }) => title);
+    }, tag);
+  };
+  expect(
+    await shown(
+      JSON.stringify({ title: "Ana", body: "Today", url: "/", tag: "one" }),
+      "one",
+    ),
+  ).toEqual(["Ana"]);
+  expect(await shown("not json", "keepl")).toEqual(["Keepl"]);
 });
 
 test.describe("photos", () => {

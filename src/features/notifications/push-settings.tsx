@@ -84,7 +84,7 @@ export function PushSettings() {
             {t("notifications", "detail")}
           </p>
           {statusKey ? (
-            <p role="status" className="text-sm font-medium">
+            <p aria-live="polite" className="text-sm font-medium">
               {t("notifications", statusKey)}
             </p>
           ) : null}
