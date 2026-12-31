@@ -71,7 +71,7 @@ gcloud storage buckets add-iam-policy-binding gs://$BUCKET --member=serviceAccou
 for name in keepl-vapid-public-key keepl-vapid-private-key keepl-google-client-id keepl-google-client-secret keepl-cron-secret keepl-token-encryption-key; do gcloud secrets add-iam-policy-binding $name --member=serviceAccount:$RUN_SA --role=roles/secretmanager.secretAccessor; done
 ```
 
-Cloud Build needs its own identity that may build, deploy and act as Keepl:
+Cloud Build needs its own identity that may build, deploy and act as Keepl. The last command lets your own account start builds with it; allow about two minutes for it to take effect:
 
 ```bash
 gcloud iam service-accounts create keepl-build --display-name="Keepl build"
@@ -81,6 +81,7 @@ gcloud iam service-accounts create keepl-build --display-name="Keepl build"
 export BUILD_SA=keepl-build@$PROJECT_ID.iam.gserviceaccount.com
 for role in roles/run.admin roles/artifactregistry.writer roles/logging.logWriter roles/storage.objectViewer; do gcloud projects add-iam-policy-binding $PROJECT_ID --member=serviceAccount:$BUILD_SA --role=$role --condition=None; done
 gcloud iam service-accounts add-iam-policy-binding $RUN_SA --member=serviceAccount:$BUILD_SA --role=roles/iam.serviceAccountUser
+gcloud iam service-accounts add-iam-policy-binding $BUILD_SA --member=user:$(gcloud config get-value account) --role=roles/iam.serviceAccountUser
 ```
 
 Sign in to the Firebase tools once with `npx firebase-tools login --no-localhost`. Deploy the database and storage rules. They keep the current app working, so this is safe before the new version is live. Wait until the new `notifications` index is **Enabled** in the Firebase console.
@@ -113,10 +114,10 @@ For automatic deployments, create a Cloud Build trigger on the default branch wi
 
 ## 6. The reminder job
 
-Checks every 15 minutes. An alert can therefore arrive up to 15 minutes after its set time.
+Checks every 15 minutes. An alert can therefore arrive up to 15 minutes after its set time. `--format=none` stops the command printing the secret.
 
 ```bash
-gcloud scheduler jobs create http keepl-reminders --location=$REGION --schedule="*/15 * * * *" --time-zone=Etc/UTC --uri=$APP_ORIGIN/api/cron/reminders --http-method=POST --attempt-deadline=300s --headers="Authorization=Bearer $(gcloud secrets versions access latest --secret=keepl-cron-secret)"
+gcloud scheduler jobs create http keepl-reminders --location=$REGION --schedule="*/15 * * * *" --time-zone=Etc/UTC --uri=$APP_ORIGIN/api/cron/reminders --http-method=POST --attempt-deadline=300s --headers="Authorization=Bearer $(gcloud secrets versions access latest --secret=keepl-cron-secret)" --format=none
 ```
 
 Run it once and check that the last result is a success:
