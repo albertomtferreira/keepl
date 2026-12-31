@@ -191,7 +191,7 @@ export function SearchClient() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border bg-white p-3 shadow-sm">
+      <div className="rounded-lg border bg-card p-3 shadow-sm">
         <label className="relative block">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -203,7 +203,7 @@ export function SearchClient() {
             aria-label={t("searchPage", "placeholder")}
             placeholder={t("searchPage", "placeholder")}
             autoFocus
-            className="h-11 w-full rounded-lg border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
+            className="h-11 w-full rounded-lg border bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
           />
         </label>
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -216,7 +216,7 @@ export function SearchClient() {
               className={`h-9 shrink-0 rounded-lg border px-3 text-sm font-medium transition ${
                 scope === item.value
                   ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-white text-muted-foreground hover:bg-muted"
+                  : "bg-card text-muted-foreground hover:bg-muted"
               }`}
             >
               {t("searchPage", item.labelKey)}
@@ -253,7 +253,7 @@ function ResultRow({ result }: { result: SearchResult }) {
   return (
     <Link
       href={result.href}
-      className="flex items-start gap-3 rounded-lg border bg-white p-3 shadow-sm transition hover:bg-muted/50"
+      className="flex items-start gap-3 rounded-lg border bg-card p-3 shadow-sm transition hover:bg-muted/50"
     >
       <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary">
         <Icon className="size-4" aria-hidden="true" />
@@ -284,7 +284,7 @@ function EmptyState({
   description: string;
 }) {
   return (
-    <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed bg-white/70 p-8 text-center">
+    <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed bg-card/70 p-8 text-center">
       <div>
         <Search
           className="mx-auto mb-3 size-5 text-muted-foreground"

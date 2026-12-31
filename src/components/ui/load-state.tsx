@@ -13,7 +13,7 @@ export function LoadState({
   const { t } = useI18n();
   return (
     <div
-      className="space-y-3 rounded-lg border bg-white p-5"
+      className="space-y-3 rounded-lg border bg-card p-5"
       role={loading ? "status" : "alert"}
     >
       <p

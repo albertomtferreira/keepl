@@ -78,6 +78,10 @@ const nextConfig: NextConfig = {
     process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "true"
       ? ".next-test"
       : ".next",
+  // Set only by the Cloud Run image; Vercel uses its own output.
+  ...(process.env.NEXT_OUTPUT === "standalone"
+    ? { output: "standalone" as const }
+    : {}),
   reactCompiler: true,
   ...(allowedDevOrigins.length ? { allowedDevOrigins } : {}),
   async headers() {

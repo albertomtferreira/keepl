@@ -154,7 +154,7 @@ export function InteractionManager({
           {interactions.map((interaction) => (
             <div
               key={interaction.id}
-              className="flex items-start gap-3 rounded-lg border bg-white/70 p-3"
+              className="flex items-start gap-3 rounded-lg border bg-card/70 p-3"
             >
               <MessageCircle
                 className="mt-0.5 size-4 text-muted-foreground"
@@ -192,4 +192,4 @@ export function InteractionManager({
 }
 
 const inputClassName =
-  "h-9 min-w-0 rounded-lg border bg-white px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
+  "h-9 min-w-0 rounded-lg border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";

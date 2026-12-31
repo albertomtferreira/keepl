@@ -7,6 +7,8 @@ export type UserProfile = UserOwnedEntity & {
   photoURL?: string;
   providerId: string;
   timezone?: string;
+  /** Parsed with reminderSettingsSchema before use. Not part of exports. */
+  reminderSettings?: unknown;
   locale?: string;
   onboardingCompletedAt?: Date;
 };

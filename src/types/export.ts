@@ -27,6 +27,8 @@ export type KeeplExportData = {
   version: typeof keeplExportSchemaVersion;
   exportedAt: string;
   collections: Record<KeeplExportCollection, KeeplExportRecord[]>;
+  /** Stored photo copies as base64, keyed by storedPhotoId. */
+  photoFiles?: Record<string, string>;
 };
 
 export type ImportDuplicate = {

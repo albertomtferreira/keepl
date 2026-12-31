@@ -310,7 +310,7 @@ export function RelationshipManager({
 }
 
 const inputClassName =
-  "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
+  "h-10 w-full rounded-lg border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
 
 function Field({
   children,

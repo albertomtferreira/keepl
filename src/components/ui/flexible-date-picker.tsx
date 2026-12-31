@@ -30,7 +30,7 @@ export function FlexibleDatePicker({
     onChange(parts.every((part) => !part) ? "" : parts.join("-"));
   }
   const inputClass =
-    "h-10 min-w-0 w-full rounded-lg border bg-white px-2 text-sm focus:border-primary focus:ring-3 focus:ring-ring/30";
+    "h-10 min-w-0 w-full rounded-lg border bg-card px-2 text-sm focus:border-primary focus:ring-3 focus:ring-ring/30";
   return (
     <fieldset
       className="min-w-0 space-y-2"

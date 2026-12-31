@@ -249,7 +249,7 @@ export function PeopleListClient() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label={t("peoplePage", "searchPlaceholder")}
             placeholder={t("peoplePage", "searchPlaceholder")}
-            className="h-10 w-full rounded-lg border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
+            className="h-10 w-full rounded-lg border bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
           />
         </label>
         <Button asChild className="w-full gap-2 sm:w-auto">
@@ -262,7 +262,7 @@ export function PeopleListClient() {
           aria-label={t("peoplePage", "allGroups")}
           value={groupId}
           onChange={(event) => setGroupId(event.target.value)}
-          className="h-10 rounded-lg border bg-white px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
+          className="h-10 rounded-lg border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
         >
           <option value="all">{t("peoplePage", "allGroups")}</option>
           {groups.map((group) => (
@@ -319,7 +319,7 @@ export function PeopleListClient() {
       </div>
 
       {showGroups ? (
-        <section className="space-y-2 rounded-lg border bg-white p-4 shadow-sm">
+        <section className="space-y-2 rounded-lg border bg-card p-4 shadow-sm">
           <h2 className="text-sm font-semibold">
             {t("peoplePage", "manageGroups")}
           </h2>
@@ -344,7 +344,7 @@ export function PeopleListClient() {
                           setEditingGroupName(event.target.value)
                         }
                         aria-label={t("peoplePage", "renameGroup")}
-                        className="h-9 min-w-0 flex-1 rounded-lg border bg-white px-3 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-ring/30"
+                        className="h-9 min-w-0 flex-1 rounded-lg border bg-card px-3 text-sm outline-none focus:border-primary focus:ring-3 focus:ring-ring/30"
                       />
                       <Button
                         type="button"
@@ -414,7 +414,7 @@ export function PeopleListClient() {
             return (
               <div
                 key={person.id}
-                className="flex items-center gap-3 rounded-lg border bg-white p-3 shadow-sm"
+                className="flex items-center gap-3 rounded-lg border bg-card p-3 shadow-sm"
               >
                 <Link
                   href={`/people/${person.id}`}
@@ -468,7 +468,7 @@ export function PeopleListClient() {
           })}
         </div>
       ) : (
-        <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed bg-white/70 p-8 text-center">
+        <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed bg-card/70 p-8 text-center">
           <div>
             <UsersRound
               className="mx-auto mb-3 size-5 text-muted-foreground"

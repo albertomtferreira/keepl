@@ -9,7 +9,9 @@ export class PersonNotesRepository extends OwnedFirestoreRepository<PersonNote> 
   }
 
   listForPerson(ownerId: string, personId: string) {
-    return this.list(ownerId, { constraints: [where("personId", "==", personId)] });
+    return this.list(ownerId, {
+      constraints: [where("personId", "==", personId)],
+    });
   }
 }
 

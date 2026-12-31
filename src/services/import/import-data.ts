@@ -20,7 +20,11 @@ import {
   relationshipsRepository,
   remindersRepository,
 } from "@/repositories";
-import { getExportCollections } from "@/services/export/export-data";
+import {
+  collectStoredPhotoIds,
+  getExportCollections,
+} from "@/services/export/export-data";
+import { restoreStoredPhoto } from "@/services/photos/stored-photos";
 import {
   type ImportDuplicate,
   type ImportPreview,
@@ -175,7 +179,10 @@ export async function createImportPlan(
   selection: ImportSelection,
 ): Promise<ImportPlan> {
   if (!ownerId) throw new Error("Missing owner");
-  exportData = parseKeeplImportJson(JSON.stringify(exportData));
+  // Photo files are restored separately and must not change the restore IDs.
+  exportData = parseKeeplImportJson(
+    JSON.stringify({ ...exportData, photoFiles: undefined }),
+  );
   const issues = getImportIssues(exportData, selection);
   for (const collection of getExportCollections()) {
     const available = new Set(
@@ -251,9 +258,11 @@ export async function importKeeplData(
   commitChunk: (
     chunk: ImportPlan["records"],
   ) => Promise<void> = commitImportChunk,
+  restorePhoto = restoreStoredPhoto,
 ) {
   const plan = await createImportPlan(ownerId, exportData, selection);
   if (plan.issues.length) throw new Error("Unresolved dependencies");
+  await restorePhotoFiles(plan, exportData.photoFiles, restorePhoto);
   const written = Object.fromEntries(
     getExportCollections().map((c) => [c, 0]),
   ) as Record<KeeplExportCollection, number>;
@@ -281,6 +290,33 @@ export async function importKeeplData(
     onProgress?.(committed);
   }
   return written;
+}
+
+/**
+ * Copies selected photos into the signed-in account before their records, so a
+ * failure leaves no memory pointing at a missing photo. Repeating is harmless.
+ */
+async function restorePhotoFiles(
+  plan: ImportPlan,
+  files: KeeplExportData["photoFiles"] = {},
+  restorePhoto: (photoId: string, bytes: Blob) => Promise<void>,
+) {
+  const of = (collection: KeeplExportCollection) =>
+    plan.records
+      .filter((row) => row.collection === collection)
+      .map((row) => row.record);
+  const needed = collectStoredPhotoIds({
+    memories: of("memories"),
+    people: of("people"),
+  });
+  for (const photoId of needed) {
+    const file = files[photoId];
+    if (file)
+      await restorePhoto(
+        photoId,
+        new Blob([Uint8Array.from(atob(file), (char) => char.charCodeAt(0))]),
+      );
+  }
 }
 
 export async function commitImportChunk(

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   contactsSnapshot,
   subscribeContacts,
@@ -32,11 +32,11 @@ import {
 } from "@/services/google/integration-status";
 import { getGoogleContactsIntegrationStatus } from "@/services/google/contacts";
 import {
-  clearGooglePhotosAccess,
-  getGooglePhotosIntegrationStatus,
-  subscribeGooglePhotos,
+  connectGooglePhotos,
+  disconnectGooglePhotos,
 } from "@/services/google/photos";
-import { connectGooglePhotos } from "@/services/google/photos/auth";
+import { useGooglePhotosState } from "@/services/google/photos/use-google-photos";
+import { PushSettings } from "@/features/notifications/push-settings";
 
 type SettingsSection = {
   title: string;
@@ -61,9 +61,9 @@ const permissionStatus = (
 });
 
 const stateStyles = {
-  connected: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  connected: "border-success/30 bg-success/10 text-success",
   "not-connected": "border-border bg-secondary text-secondary-foreground",
-  "permission-required": "border-amber-200 bg-amber-50 text-amber-800",
+  "permission-required": "border-warning/30 bg-warning/10 text-warning",
 };
 
 export function SettingsClient() {
@@ -76,18 +76,17 @@ export function SettingsClient() {
   } catch {
     /* No session credential. */
   }
-  const [photosStatus, setPhotosStatus] = useState(() =>
-    getGooglePhotosIntegrationStatus(),
-  );
-  useEffect(
-    () =>
-      subscribeGooglePhotos(() =>
-        setPhotosStatus(getGooglePhotosIntegrationStatus()),
-      ),
-    [],
-  );
+  const photosState = useGooglePhotosState();
   const [photosBusy, setPhotosBusy] = useState(false);
-  const [photosError, setPhotosError] = useState<string | null>(null);
+  const [photosError, setPhotosError] = useState<
+    "photosConnectError" | "photosDisconnectError" | null
+  >(() =>
+    // Google sends people back here when they decline or something goes wrong.
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("photos") === "failed"
+      ? "photosConnectError"
+      : null,
+  );
   const provider = user?.providerData.find(
     (profile) => profile.providerId === "google.com",
   );
@@ -107,18 +106,32 @@ export function SettingsClient() {
     label: t("common", "notConnected"),
     detail: t("settings", "neutralDetail"),
   };
-  const localizedPhotosStatus: GoogleIntegrationStatus =
-    photosStatus.state === "connected"
-      ? {
-          state: "connected",
-          label: t("settings", "photosConnected"),
-          detail: t("settings", "photosConnectedDetail"),
-        }
-      : localizePermissionStatus(
-          photosStatus,
-          t("settings", "photosPermission"),
-          t("settings", "photosPermissionDetail"),
-        );
+  const localizedPhotosStatus: GoogleIntegrationStatus = {
+    state:
+      photosState === "connected"
+        ? "connected"
+        : photosState === "permission-required"
+          ? "permission-required"
+          : "not-connected",
+    label: t(
+      "settings",
+      photosState === "connected"
+        ? "photosConnected"
+        : photosState === "loading"
+          ? "photosChecking"
+          : photosState === "not-configured"
+            ? "photosNotConfigured"
+            : photosState === "error"
+              ? "photosStatusError"
+              : "photosPermission",
+    ),
+    detail: t(
+      "settings",
+      photosState === "connected"
+        ? "photosConnectedDetail"
+        : "photosPermissionDetail",
+    ),
+  };
 
   const sections: SettingsSection[] = [
     {
@@ -179,29 +192,21 @@ export function SettingsClient() {
     },
   ];
 
-  async function connectPhotos() {
+  async function changePhotos(connect: boolean) {
     setPhotosBusy(true);
     setPhotosError(null);
-
     try {
-      await connectGooglePhotos(user);
-      setPhotosStatus(getGooglePhotosIntegrationStatus());
+      await (connect ? connectGooglePhotos() : disconnectGooglePhotos());
     } catch {
-      setPhotosError(t("settings", "photosConnectError"));
+      setPhotosError(connect ? "photosConnectError" : "photosDisconnectError");
     } finally {
       setPhotosBusy(false);
     }
   }
 
-  function disconnectPhotos() {
-    clearGooglePhotosAccess();
-    setPhotosStatus(getGooglePhotosIntegrationStatus());
-    setPhotosError(null);
-  }
-
   return (
     <div className="space-y-5">
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex items-start gap-4">
           {user?.photoURL ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -231,8 +236,9 @@ export function SettingsClient() {
         </div>
       </section>
 
-      <LanguageSettings />
+      <PushSettings />
       <ReminderSettingsPanel />
+      <LanguageSettings />
       <LifecycleReview key={user?.uid} />
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -241,14 +247,17 @@ export function SettingsClient() {
             key={section.title}
             section={section}
             photosBusy={photosBusy}
-            photosError={photosError}
-            onConnectPhotos={connectPhotos}
-            onDisconnectPhotos={disconnectPhotos}
+            photosError={photosError ? t("settings", photosError) : null}
+            photosUnavailable={
+              photosState === "loading" || photosState === "not-configured"
+            }
+            onConnectPhotos={() => changePhotos(true)}
+            onDisconnectPhotos={() => changePhotos(false)}
           />
         ))}
       </div>
 
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <ShieldCheck
             className="mt-0.5 size-5 text-muted-foreground"
@@ -289,10 +298,12 @@ function IntegrationCard({
   onDisconnectPhotos,
   photosBusy,
   photosError,
+  photosUnavailable,
   section,
 }: {
   section: SettingsSection;
   photosBusy: boolean;
+  photosUnavailable: boolean;
   photosError: string | null;
   onConnectPhotos: () => void;
   onDisconnectPhotos: () => void;
@@ -305,7 +316,7 @@ function IntegrationCard({
   };
 
   return (
-    <section className="rounded-lg border bg-white p-5 shadow-sm">
+    <section className="rounded-lg border bg-card p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-secondary">
@@ -357,6 +368,7 @@ function IntegrationCard({
               variant="outline"
               size="sm"
               onClick={onDisconnectPhotos}
+              disabled={photosBusy}
             >
               {t("settings", "disconnectPhotos")}
             </Button>
@@ -366,7 +378,7 @@ function IntegrationCard({
               variant="outline"
               size="sm"
               onClick={onConnectPhotos}
-              disabled={photosBusy}
+              disabled={photosBusy || photosUnavailable}
             >
               {photosBusy
                 ? t("settings", "connecting")

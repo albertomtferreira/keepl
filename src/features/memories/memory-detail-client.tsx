@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LoadState } from "@/components/ui/load-state";
@@ -23,12 +23,11 @@ import { useI18n } from "@/lib/i18n/i18n-context";
 import { memoriesRepository } from "@/repositories/memories";
 import { peopleRepository } from "@/repositories/people";
 import {
-  getGooglePhotosIntegrationStatus,
-  getGooglePhotosSnapshot,
-  subscribeGooglePhotos,
-} from "@/services/google/photos";
+  releaseStoredPhotos,
+  storedPhotoIds,
+} from "@/services/photos/stored-photos";
 import type { Memory, Person } from "@/types";
-import { GooglePhotoThumbnail } from "./google-photo-thumbnail";
+import { MemoryPhoto } from "./memory-photo";
 import { formatMemoryDate, memoryPeopleNames } from "./memory-format";
 import { PhotoViewerDialog } from "./photo-viewer-dialog";
 
@@ -44,8 +43,6 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [photoViewerIndex, setPhotoViewerIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  useSyncExternalStore(subscribeGooglePhotos, getGooglePhotosSnapshot, () => 0);
-  const photosStatus = getGooglePhotosIntegrationStatus();
 
   useEffect(() => {
     if (!user) {
@@ -94,6 +91,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
       }
 
       await memoriesRepository.delete(user.uid, memory.id);
+      releaseStoredPhotos(storedPhotoIds(memory.photos));
       router.push("/memories");
     });
   }
@@ -110,7 +108,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
 
   if (!memory) {
     return (
-      <div className="rounded-lg border bg-white p-6">
+      <div className="rounded-lg border bg-card p-6">
         <h1 className="font-semibold">{t("memoryDetail", "notFound")}</h1>
         <Button asChild className="mt-4" variant="outline">
           <Link href="/memories">{t("memoryDetail", "back")}</Link>
@@ -130,7 +128,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
         </Link>
       </Button>
 
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold">{memory.title}</h1>
@@ -163,12 +161,12 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
       </section>
 
       {memory.description ? (
-        <section className="rounded-lg border bg-white p-4 text-sm leading-6 shadow-sm">
+        <section className="rounded-lg border bg-card p-4 text-sm leading-6 shadow-sm">
           {memory.description}
         </section>
       ) : null}
 
-      <section className="rounded-lg border bg-white p-4 shadow-sm">
+      <section className="rounded-lg border bg-card p-4 shadow-sm">
         <h2 className="mb-3 flex items-center gap-2 font-semibold">
           <UsersRound
             className="size-4 text-muted-foreground"
@@ -199,7 +197,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
       </section>
 
       {memory.tags?.length ? (
-        <section className="rounded-lg border bg-white p-4 shadow-sm">
+        <section className="rounded-lg border bg-card p-4 shadow-sm">
           <h2 className="mb-3 font-semibold">{t("memoryForm", "tags")}</h2>
           <div className="flex flex-wrap gap-2">
             {memory.tags.map((tag) => (
@@ -214,7 +212,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
         </section>
       ) : null}
 
-      <section className="rounded-lg border border-dashed bg-white p-4">
+      <section className="rounded-lg border border-dashed bg-card p-4">
         <h2 className="flex items-center gap-2 font-semibold">
           <PhotoIcon
             className="size-4 text-muted-foreground"
@@ -227,12 +225,12 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
             {memory.photos.map((photo, index) => (
               <div
                 key={`${photo.source}-${photo.externalId ?? index}`}
-                className="overflow-hidden rounded-md border bg-white"
+                className="overflow-hidden rounded-md border bg-card"
               >
                 <div className="relative">
-                  <GooglePhotoThumbnail
+                  <MemoryPhoto
                     alt={photo.description ?? t("memoryForm", "photoReference")}
-                    mediaUrl={photo.thumbnailUrl ?? photo.url}
+                    photo={photo}
                   />
                   <Button
                     type="button"
@@ -252,10 +250,12 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
                       t("memoryForm", "photoReference")}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {photo.providerStatus === "expired" ||
-                    photo.providerStatus === "unavailable"
-                      ? t("memoryForm", "photoUnavailable")
-                      : t("memoryForm", "photoReferenceSaved")}
+                    {t(
+                      "memoryForm",
+                      photo.storedPhotoId
+                        ? "photoReferenceSaved"
+                        : "photoLinkOnly",
+                    )}
                   </p>
                 </div>
               </div>
@@ -263,10 +263,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
           </div>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">
-            {photosStatus.state === "permission-required"
-              ? t("memoryForm", "photosPermissionRequired")
-              : t("common", "connected")}
-            . {t("memoryForm", "memoryWorksWithoutPhotos")}
+            {t("memoryForm", "memoryWorksWithoutPhotos")}
           </p>
         )}
       </section>

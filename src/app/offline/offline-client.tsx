@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 export function OfflineClient() {
   const { t } = useI18n();
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#fbfaf7] px-4 py-10 text-foreground">
-      <div className="w-full max-w-sm rounded-lg border bg-white p-6 shadow-sm">
+    <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-10 text-foreground">
+      <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-sm">
         <WifiOff
           className="mb-4 size-6 text-muted-foreground"
           aria-hidden="true"

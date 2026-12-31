@@ -280,7 +280,7 @@ These features should be implemented one at a time. Each feature must preserve K
 - Person first, calendar second.
 - Private by default.
 - No public profiles or public discovery.
-- No personal photo binaries in Firebase Storage.
+- Personal photos in Firebase Storage are limited to private copies of photos the owner picks (approved 2026-12-31). Only the server can reach them.
 - No automatic import of contacts, photos, or social data.
 - User-owned records must remain isolated by `ownerId`.
 - AI and integrations should assist memory, not judge relationships.
@@ -697,7 +697,7 @@ Existing target type:
 
 Acceptance criteria:
 
-- No Firebase Storage upload is introduced.
+- Superseded 2026-12-31: picked photos are now copied to private storage because Google links expire within an hour, and the connection is kept by the server. See [setup](google-cloud-setup.md).
 - The app does not assume Google Photos URLs are permanent.
 - Memory creation still works without photos.
 - Photo references are owner-scoped through the parent memory or person record.
@@ -888,7 +888,7 @@ Use this checklist before marking any deferred feature complete.
 - [ ] Settings state is updated for any integration or permission.
 - [ ] Empty, loading, success, and error states exist.
 - [ ] User confirmation exists for destructive, importing, sharing, or AI-generated writes.
-- [ ] No personal photo binaries are uploaded.
+- [ ] Only photos the owner picked are copied, and unused copies are removed.
 - [ ] No public data exposure is introduced.
 - [ ] Tests cover core business logic and ownership-sensitive behavior.
 - [ ] `npm run lint` passes.

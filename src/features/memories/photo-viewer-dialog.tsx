@@ -5,12 +5,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/i18n-context";
-import {
-  fetchGooglePhotoBlob,
-  getGooglePhotoDownloadUrl,
-} from "@/services/google/photos";
+import { fetchStoredPhoto } from "@/services/photos/stored-photos";
 import type { PhotoReference } from "@/types";
-import { GooglePhotoThumbnail } from "./google-photo-thumbnail";
+import { MemoryPhoto } from "./memory-photo";
 
 export function PhotoViewerDialog({
   currentIndex,
@@ -105,16 +102,16 @@ export function PhotoViewerDialog({
   }
 
   async function savePhoto() {
-    const mediaUrl = getGooglePhotoDownloadUrl(photo);
+    const photoId = photo.storedPhotoId;
 
-    if (!mediaUrl) {
+    if (!photoId) {
       return;
     }
 
     setDownloadErrorIndex(null);
 
     try {
-      const blob = await fetchGooglePhotoBlob(mediaUrl);
+      const blob = await fetchStoredPhoto(photoId);
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = objectUrl;
@@ -141,7 +138,7 @@ export function PhotoViewerDialog({
     >
       <div
         ref={dialogRef}
-        className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl"
+        className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-card shadow-xl"
       >
         <div className="flex items-center justify-between gap-3 border-b p-3">
           <div className="min-w-0">
@@ -166,6 +163,7 @@ export function PhotoViewerDialog({
               size="icon"
               aria-label={t("memoryForm", "savePhoto")}
               onClick={savePhoto}
+              disabled={!photo.storedPhotoId}
             >
               <Download className="size-4" aria-hidden="true" />
             </Button>
@@ -184,7 +182,7 @@ export function PhotoViewerDialog({
 
         {downloadError ? (
           <p role="alert" className="p-3 text-sm text-destructive">
-            {t("memoryForm", "photosRecovery")}
+            {t("memoryForm", "photoLoadError")}
           </p>
         ) : null}
         <div className="relative flex min-h-0 flex-1 items-center justify-center bg-black p-3">
@@ -202,9 +200,9 @@ export function PhotoViewerDialog({
               <ChevronLeft className="size-5" aria-hidden="true" />
             </Button>
           ) : null}
-          <GooglePhotoThumbnail
+          <MemoryPhoto
             alt={photo.description ?? t("memoryForm", "photoReference")}
-            mediaUrl={photo.url ?? photo.thumbnailUrl}
+            photo={photo}
             className="max-h-[75vh] w-auto max-w-full object-contain"
           />
           {hasMany ? (

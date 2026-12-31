@@ -1,11 +1,11 @@
-import { proxyPhotos } from "@/services/google/photos/proxy";
+import { pickerRequest } from "@/server/google-photos";
+import { handle, requireUser } from "@/server/http";
+
 export async function POST(request: Request) {
-  return proxyPhotos(
-    request,
-    "https://photospicker.googleapis.com/v1/sessions",
-    {
+  return handle(async () =>
+    pickerRequest(await requireUser(request), "sessions", {
       method: "POST",
       body: JSON.stringify({ pickingConfig: { maxItemCount: "50" } }),
-    },
+    }),
   );
 }

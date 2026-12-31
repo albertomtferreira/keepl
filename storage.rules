@@ -1,0 +1,11 @@
+rules_version = '2';
+
+// Private photo copies are read and written only by Keepl's server, which
+// checks the signed-in owner. Browsers never reach the bucket directly.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

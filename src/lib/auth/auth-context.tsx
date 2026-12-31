@@ -23,10 +23,8 @@ import {
   setContactsOwner,
 } from "@/services/google/contacts/access";
 
-import {
-  clearGooglePhotosAccess,
-  setGooglePhotosAccount,
-} from "@/services/google/photos";
+import { setGooglePhotosAccount } from "@/services/google/photos";
+import { unregisterDeviceBeforeSignOut } from "@/services/push/client";
 
 type AuthContextValue = {
   user: User | null;
@@ -89,7 +87,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOutUser: async () => {
         syncedUidRef.current = null;
         inFlightSyncRef.current.clear();
-        clearGooglePhotosAccess();
+        // Alerts for this account must not keep arriving on a shared device.
+        await unregisterDeviceBeforeSignOut();
         clearContactsAccess();
         await signOut(auth);
       },

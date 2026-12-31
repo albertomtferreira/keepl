@@ -1,19 +1,8 @@
 export type SearchScope =
-  | "all"
-  | "people"
-  | "notes"
-  | "memories"
-  | "dates"
-  | "interactions"
-  | "groups";
+  "all" | "people" | "notes" | "memories" | "dates" | "interactions" | "groups";
 
 export type SearchResultType =
-  | "person"
-  | "note"
-  | "memory"
-  | "date"
-  | "interaction"
-  | "group";
+  "person" | "note" | "memory" | "date" | "interaction" | "group";
 
 export type SearchResult = {
   id: string;

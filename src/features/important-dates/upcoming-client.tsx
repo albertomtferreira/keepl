@@ -115,7 +115,7 @@ export function UpcomingClient() {
 
   if (!upcoming.length && !reminders.length) {
     return (
-      <div className="rounded-lg border bg-white p-6">
+      <div className="rounded-lg border bg-card p-6">
         <CalendarDays
           className="mb-4 size-5 text-muted-foreground"
           aria-hidden="true"
@@ -148,7 +148,7 @@ export function UpcomingClient() {
               return (
                 <div
                   key={reminder.id}
-                  className="rounded-lg border bg-white p-4 shadow-sm"
+                  className="rounded-lg border bg-card p-4 shadow-sm"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
@@ -166,7 +166,7 @@ export function UpcomingClient() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className={`text-sm font-medium ${daysUntil < 0 ? "text-amber-800" : ""}`}
+                        className={`text-sm font-medium ${daysUntil < 0 ? "text-warning" : ""}`}
                       >
                         {formatRelativeDateLabel(daysUntil, locale)}
                       </span>
@@ -213,7 +213,7 @@ export function UpcomingClient() {
               {dates.map((date) => (
                 <div
                   key={date.id}
-                  className="rounded-lg border bg-white p-4 shadow-sm"
+                  className="rounded-lg border bg-card p-4 shadow-sm"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>

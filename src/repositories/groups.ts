@@ -9,7 +9,9 @@ export class GroupsRepository extends OwnedFirestoreRepository<Group> {
   async listByName(ownerId: string) {
     const groups = await this.list(ownerId);
 
-    return groups.sort((first, second) => first.name.localeCompare(second.name));
+    return groups.sort((first, second) =>
+      first.name.localeCompare(second.name),
+    );
   }
 }
 

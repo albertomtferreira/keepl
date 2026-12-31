@@ -4,6 +4,14 @@ Home and Upcoming display a reminder section for active people's birthdays and i
 
 Dates use the device's local calendar day, including daylight-saving changes. The day updates at midnight and when returning to the app. Existing saved reminder records and their scheduling controls remain unchanged.
 
-These are reminders inside the open app. There is no push, email, background delivery or unread-notification history. No new records, portable fields, permissions or database rules are introduced. Reminders are derived from existing owner-scoped records and disappear when their source is deleted or archived.
+## Phone and browser alerts
 
-The UI is localized in English, Portuguese, French and Spanish. Settings describes the in-app capability separately from push/email delivery. Smart reminder suggestions and background notification infrastructure remain deferred under R3/FT 6.
+The same schedule also drives alerts sent while Keepl is closed. Reminder times and the time zone are saved on the user's profile (`reminderSettings`, `timezone`); each device keeps a copy for offline use. Cloud Scheduler calls `POST /api/cron/reminders` every 15 minutes, which works out what became due since the last run in the owner's time zone, records one `notifications` document per occurrence and pushes it to the owner's devices. The document ID is the deduplication key. Saved reminder records are also delivered at their `remindAt` time. A missed run is caught up for up to 24 hours. Notifications are deleted after 60 days.
+
+`pushSubscriptions`, `reminderRuns`, `googlePhotosConnections` and `maintenance` are server-only: no client rule exists for them. Signing out unsubscribes the device.
+
+Reminder settings, notifications, device subscriptions and Google credentials are deliberately excluded from export: they are preferences, transient history or secrets. Setup is in [google-cloud-setup.md](google-cloud-setup.md).
+
+In-app reminders are derived from existing owner-scoped records and disappear when their source is deleted or archived.
+
+The UI is localized in English, Portuguese, French and Spanish. Email delivery and smart reminder suggestions remain deferred under R3/FT 6.

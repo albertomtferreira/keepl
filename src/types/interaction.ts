@@ -1,12 +1,7 @@
 import type { FirestoreTimestamp, UserOwnedEntity } from "@/types/common";
 
 export type InteractionKind =
-  | "call"
-  | "message"
-  | "email"
-  | "visit"
-  | "event"
-  | "other";
+  "call" | "message" | "email" | "visit" | "event" | "other";
 
 export type Interaction = UserOwnedEntity & {
   personId: string;

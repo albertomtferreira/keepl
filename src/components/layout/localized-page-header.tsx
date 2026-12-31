@@ -16,6 +16,7 @@ type PageHeaderKey =
   | "exportImport"
   | "search"
   | "upcoming"
+  | "notifications"
   | "settings";
 
 export function LocalizedPageHeader({ page }: { page: PageHeaderKey }) {

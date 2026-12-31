@@ -170,7 +170,7 @@ export function HomeClient() {
         ].map((item) => (
           <section
             key={item.label}
-            className="rounded-lg border bg-white p-5 shadow-sm"
+            className="rounded-lg border bg-card p-5 shadow-sm"
           >
             <item.icon
               className="mb-4 size-5 text-primary"
@@ -206,7 +206,7 @@ export function HomeClient() {
               <Link
                 key={item.id}
                 href={item.person ? `/people/${item.person.id}` : "/upcoming"}
-                className="rounded-lg border bg-white p-4 shadow-sm"
+                className="rounded-lg border bg-card p-4 shadow-sm"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -225,7 +225,7 @@ export function HomeClient() {
             ))}
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed bg-white/70 p-6 text-sm text-muted-foreground">
+          <div className="rounded-lg border border-dashed bg-card/70 p-6 text-sm text-muted-foreground">
             {t("home", "birthdaysAndDatesSentence")}
           </div>
         )}
@@ -248,7 +248,7 @@ export function HomeClient() {
                 <Link
                   key={note.id}
                   href={`/people/${note.personId}`}
-                  className="rounded-lg border bg-white p-4 shadow-sm"
+                  className="rounded-lg border bg-card p-4 shadow-sm"
                 >
                   <p className="text-sm font-medium">
                     {person?.displayName ?? t("home", "someoneClose")}
@@ -266,7 +266,7 @@ export function HomeClient() {
                 <Link
                   key={interaction.id}
                   href={`/people/${interaction.personId}`}
-                  className="flex items-start gap-3 rounded-lg border bg-white p-4 shadow-sm"
+                  className="flex items-start gap-3 rounded-lg border bg-card p-4 shadow-sm"
                 >
                   <MessageCircle
                     className="mt-0.5 size-4 text-muted-foreground"
@@ -286,7 +286,7 @@ export function HomeClient() {
             })}
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed bg-white/70 p-6 text-sm text-muted-foreground">
+          <div className="rounded-lg border border-dashed bg-card/70 p-6 text-sm text-muted-foreground">
             {t("home", "worthRememberingEmpty")}
           </div>
         )}
@@ -315,7 +315,7 @@ export function HomeClient() {
             ))}
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed bg-white/70 p-6 text-sm text-muted-foreground">
+          <div className="rounded-lg border border-dashed bg-card/70 p-6 text-sm text-muted-foreground">
             {t("home", "recentMemoriesEmpty")}
           </div>
         )}

@@ -57,7 +57,7 @@ export function MemoryEditClient({ memoryId }: { memoryId: string }) {
     );
   if (loading) {
     return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
+      <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         {t("memoryDetail", "loading")}
       </div>
     );
@@ -65,7 +65,7 @@ export function MemoryEditClient({ memoryId }: { memoryId: string }) {
 
   if (!memory) {
     return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
+      <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         {t("memoryDetail", "notFound")}
       </div>
     );
