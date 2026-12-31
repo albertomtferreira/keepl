@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { deleteField } from "firebase/firestore";
 import { Link2, Pencil, Save, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useRef } from "react";
@@ -16,6 +17,7 @@ import { relationshipsRepository } from "@/repositories/relationships";
 import type { Person, Relationship } from "@/types";
 import {
   getOtherRelationshipPersonId,
+  getRelationshipFormValues,
   getRelationshipLabelFromPerspective,
   resolveInverseRelationshipLabel,
 } from "./relationship-labels";
@@ -59,7 +61,11 @@ export function RelationshipManager({
         validationLabel: t("relationships", "validationLabel"),
       }),
     ),
-    values: formValues(editing, currentPerson.id),
+    values: getRelationshipFormValues(
+      editing && editing !== "new" ? editing : null,
+      currentPerson.id,
+      locale,
+    ),
   });
 
   useEffect(() => {
@@ -76,7 +82,13 @@ export function RelationshipManager({
     requestId.current = null;
     setError(null);
     setEditing(relationship);
-    reset(formValues(relationship, currentPerson.id));
+    reset(
+      getRelationshipFormValues(
+        relationship !== "new" ? relationship : null,
+        currentPerson.id,
+        locale,
+      ),
+    );
   }
 
   async function onSubmit(values: RelationshipFormValues) {
@@ -92,20 +104,30 @@ export function RelationshipManager({
         return;
       }
 
-      const payload = {
+      const basePayload = {
         fromPersonId: currentPerson.id,
         toPersonId: otherPersonId,
         label: values.label,
-        ...(values.inverseLabel ? { inverseLabel: values.inverseLabel } : {}),
-        ...(values.notes ? { notes: values.notes } : {}),
       };
 
       if (editing && editing !== "new") {
-        await relationshipsRepository.update(user.uid, editing.id, payload);
+        await relationshipsRepository.update(user.uid, editing.id, {
+          ...basePayload,
+          inverseLabel: values.inverseLabel
+            ? values.inverseLabel
+            : deleteField(),
+          notes: values.notes ? values.notes : deleteField(),
+        });
       } else {
         await relationshipsRepository.create(
           user.uid,
-          payload,
+          {
+            ...basePayload,
+            ...(values.inverseLabel
+              ? { inverseLabel: values.inverseLabel }
+              : {}),
+            ...(values.notes ? { notes: values.notes } : {}),
+          },
           (requestId.current ??= crypto.randomUUID()),
         );
       }
@@ -284,25 +306,6 @@ export function RelationshipManager({
       <MutationError failed={mutation.failed} />
     </fieldset>
   );
-}
-
-function formValues(
-  editing: Relationship | "new" | null,
-  currentPersonId: string,
-): RelationshipFormValues {
-  const relationship = editing && editing !== "new" ? editing : null;
-  const otherPersonId = relationship
-    ? getOtherRelationshipPersonId(relationship, currentPersonId)
-    : "";
-
-  return {
-    otherPersonId: otherPersonId ?? "",
-    label: relationship
-      ? getRelationshipLabelFromPerspective(relationship, currentPersonId)
-      : "",
-    inverseLabel: relationship?.inverseLabel ?? "",
-    notes: relationship?.notes ?? "",
-  };
 }
 
 const inputClassName =

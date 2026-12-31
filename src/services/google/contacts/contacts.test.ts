@@ -4,6 +4,7 @@ import { Timestamp } from "firebase/firestore";
 import {
   changedFields,
   contactImportId,
+  filterGoogleContacts,
   mapGoogleContact,
   matchingPeople,
 } from "./model";
@@ -57,6 +58,26 @@ test("Google contact mapping preserves authored values, primary points and yearl
       birthdays: [{ date: { year: 2025, month: 2, day: 29 } }],
     })?.values.birthday,
     undefined,
+  );
+  assert.equal(
+    mapGoogleContact({
+      resourceName: "people/partial-bday",
+      names: [{ displayName: "Partial" }],
+      emailAddresses: [{ type: "home" }, { value: "partial@example.com" }],
+      birthdays: [{ date: { year: 1990 } }, { date: {} }],
+    })?.values.birthday,
+    undefined,
+  );
+  assert.deepEqual(
+    mapGoogleContact({
+      resourceName: "people/zero-year",
+      names: [{ displayName: "ZeroYear" }],
+      birthdays: [
+        { date: { year: 1990 } },
+        { date: { year: 0, month: 4, day: 10 } },
+      ],
+    })?.values.birthday,
+    { month: 4, day: 10, precision: "month-day" },
   );
   assert.throws(() => mapGoogleContact({ resourceName: "people/../../bad" }));
 });
@@ -147,4 +168,46 @@ test("portable contact references reject secrets and malformed identifiers while
     }).success,
     false,
   );
+});
+
+test("filterGoogleContacts searches only contact field values with diacritic-insensitive matching", () => {
+  const ines = mapGoogleContact({
+    resourceName: "people/c-ines",
+    names: [
+      {
+        displayName: "Inês Ferreira",
+        givenName: "Inês",
+        familyName: "Ferreira",
+      },
+    ],
+    emailAddresses: [{ value: "ines@example.com" }],
+    phoneNumbers: [{ value: "+351 912 345 678" }],
+    birthdays: [{ date: { year: 1991, month: 5, day: 12 } }],
+  })!;
+  const luis = mapGoogleContact({
+    resourceName: "people/c-luis",
+    names: [{ displayName: "Luís Costa" }],
+  })!;
+  const list = [ines, luis];
+
+  assert.equal(filterGoogleContacts(list, "").length, 2);
+  assert.deepEqual(
+    filterGoogleContacts(list, "ines").map((c) => c.resourceName),
+    ["people/c-ines"],
+  );
+  assert.deepEqual(
+    filterGoogleContacts(list, "ferreira").map((c) => c.resourceName),
+    ["people/c-ines"],
+  );
+  assert.deepEqual(
+    filterGoogleContacts(list, "912 345").map((c) => c.resourceName),
+    ["people/c-ines"],
+  );
+  assert.deepEqual(
+    filterGoogleContacts(list, "ines@example.com").map((c) => c.resourceName),
+    ["people/c-ines"],
+  );
+  assert.deepEqual(filterGoogleContacts(list, "displayName"), []);
+  assert.deepEqual(filterGoogleContacts(list, "month"), []);
+  assert.deepEqual(filterGoogleContacts(list, "precision"), []);
 });

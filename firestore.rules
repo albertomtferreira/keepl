@@ -1,5 +1,22 @@
 rules_version = '2';
 
+// Assumed Data Model:
+// - users/{userId}: ownerId (string == userId, immutable), uid (optional string == userId), displayName (optional string <= 200), email (optional string <= 320), photoURL (optional string <= 2048), providerId (optional string <= 64), timezone (optional string <= 100), locale (optional enum en|pt|fr|es), onboardingCompletedAt (optional timestamp), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - googleContactLinks/{claimId}: ownerId (string == auth.uid, immutable), personId (string 1..256 referencing owned people/{personId})
+// - people/{documentId}: ownerId (immutable), displayName (1..200), firstName/lastName/nickname (optional <= 120), birthday (optional FlexibleDate map), phoneNumbers/emails (optional list <= 20), socialProfiles (optional list <= 30), groupIds (optional list <= 100), photo (optional PhotoReference map), source (enum manual|google-contacts|import|seed), sourceId (optional <= 256), googleContact (optional {accountId, resourceName}), archivedAt (optional null|timestamp), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - groups/{documentId}: ownerId (immutable), name (1..120), description (optional <= 1000), color (optional <= 40), sortOrder (optional number), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - relationships/{documentId}: ownerId (immutable), fromPersonId (docId), toPersonId (docId != fromPersonId), label (1..120), inverseLabel (optional <= 120), notes (optional <= 2000), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - importantDates/{documentId}: ownerId (immutable), personId (docId), title (1..200), date (FlexibleDate map), kind (enum birthday|anniversary|holiday|custom), repeatsAnnually (bool), notes (optional <= 2000), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - personNotes/{documentId}: ownerId (immutable), personId (docId), title (optional <= 200), body (0..20000), pinned (bool), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - memories/{documentId}: ownerId (immutable), title (1..200), peopleIds (list <= 200), startDate (timestamp), endDate (optional timestamp >= startDate), location (optional <= 300), description (optional <= 20000), tags (optional list <= 50), photos (optional list <= 100), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - interactions/{documentId}: ownerId (immutable), personId (docId), kind (enum call|message|email|visit|event|other), occurredAt (timestamp), summary (optional <= 500), notes (optional <= 10000), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - reminders/{documentId}: ownerId (immutable), title (1..200), remindAt (timestamp), status (enum scheduled|sent|dismissed|snoozed), personId/importantDateId/memoryId (optional docId), notes (optional <= 2000), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
+//
+// Access Matrix (single-owner private app; default deny everywhere else):
+// - users/{userId}: owner-only get (including missing doc for transactional upsert), create, update (immutable ownerId/createdAt), delete; list denied.
+// - googleContactLinks/{claimId}: owner-only get (including missing doc for transaction claim check), list, create/update (strict keys + verified owned people/{personId}), delete.
+// - All 8 domain collections: owner-only get (including missing doc for transactional create/restore checks), list, create (ownerId == auth.uid + strict schema/size bounds), update (immutable ownerId/createdAt + strict schema/size bounds), delete.
+
 service cloud.firestore {
   match /databases/{database}/documents {
     function isSignedIn() {
@@ -14,67 +31,447 @@ service cloud.firestore {
       return isSignedIn() && request.resource.data.ownerId == request.auth.uid;
     }
 
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidDocId(value) {
+      return value is string
+        && value.size() >= 1
+        && value.size() <= 256
+        && !value.matches('.*[/].*')
+        && value != '.'
+        && value != '..';
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalDocId(data, key) {
+      return !(key in data) || isValidDocId(data[key]);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isOptionalTimestamp(data, key) {
+      return !(key in data) || data[key] is timestamp;
+    }
+
+    function isValidTimestamps(data) {
+      return data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function isValidFlexibleDate(value) {
+      return value is map
+        && value.keys().hasOnly(['year', 'month', 'day', 'precision'])
+        && value.keys().hasAll(['precision'])
+        && value.precision in ['full', 'month-day', 'year-month', 'year']
+        && (!('year' in value) || (value.year is int && value.year >= 1 && value.year <= 9999))
+        && (!('month' in value) || (value.month is int && value.month >= 1 && value.month <= 12))
+        && (!('day' in value) || (value.day is int && value.day >= 1 && value.day <= 31));
+    }
+
+    function isValidPhotoReference(value) {
+      return value is map
+        && value.keys().hasOnly([
+          'source',
+          'externalId',
+          'url',
+          'thumbnailUrl',
+          'description',
+          'capturedAt',
+          'attribution',
+          'providerStatus',
+          'lastCheckedAt'
+        ])
+        && value.keys().hasAll(['source'])
+        && value.source in ['google-photos', 'external-url', 'contact-profile', 'manual-reference']
+        && isOptionalString(value, 'externalId', 512)
+        && isOptionalString(value, 'url', 8192)
+        && isOptionalString(value, 'thumbnailUrl', 8192)
+        && isOptionalString(value, 'description', 1000)
+        && isOptionalTimestamp(value, 'capturedAt')
+        && isOptionalString(value, 'attribution', 200)
+        && (!('providerStatus' in value) || value.providerStatus in ['available', 'expired', 'unavailable'])
+        && isOptionalTimestamp(value, 'lastCheckedAt');
+    }
+
+    function isValidGoogleContact(value) {
+      return value is map
+        && value.keys().hasOnly(['accountId', 'resourceName'])
+        && value.keys().hasAll(['accountId', 'resourceName'])
+        && value.accountId is string
+        && value.accountId.size() >= 1
+        && value.accountId.size() <= 256
+        && value.resourceName is string
+        && value.resourceName.size() <= 256
+        && value.resourceName.matches('^people/[a-zA-Z0-9_-]+$');
+    }
+
+    function isValidUser(data, userId) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'providerId',
+          'timezone',
+          'locale',
+          'onboardingCompletedAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
+        && data.ownerId == userId
+        && (!('uid' in data) || data.uid == userId)
+        && isOptionalString(data, 'displayName', 200)
+        && isOptionalString(data, 'email', 320)
+        && isOptionalString(data, 'photoURL', 2048)
+        && isOptionalString(data, 'providerId', 64)
+        && isOptionalString(data, 'timezone', 100)
+        && (!('locale' in data) || data.locale in ['en', 'pt', 'fr', 'es'])
+        && isOptionalTimestamp(data, 'onboardingCompletedAt')
+        && isValidTimestamps(data);
+    }
+
+    function isValidPerson(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'displayName',
+          'firstName',
+          'lastName',
+          'nickname',
+          'birthday',
+          'phoneNumbers',
+          'emails',
+          'socialProfiles',
+          'groupIds',
+          'photo',
+          'source',
+          'sourceId',
+          'googleContact',
+          'archivedAt'
+        ])
+        && data.keys().hasAll(['ownerId', 'displayName', 'source', 'createdAt', 'updatedAt'])
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 200
+        && isOptionalString(data, 'firstName', 120)
+        && isOptionalString(data, 'lastName', 120)
+        && isOptionalString(data, 'nickname', 120)
+        && (!('birthday' in data) || isValidFlexibleDate(data.birthday))
+        && (!('phoneNumbers' in data) || (data.phoneNumbers is list && data.phoneNumbers.size() <= 20))
+        && (!('emails' in data) || (data.emails is list && data.emails.size() <= 20))
+        && (!('socialProfiles' in data) || (data.socialProfiles is list && data.socialProfiles.size() <= 30))
+        && (!('groupIds' in data) || (data.groupIds is list && data.groupIds.size() <= 100))
+        && (!('photo' in data) || isValidPhotoReference(data.photo))
+        && data.source in ['manual', 'google-contacts', 'import', 'seed']
+        && isOptionalString(data, 'sourceId', 256)
+        && (!('googleContact' in data) || isValidGoogleContact(data.googleContact))
+        && (!('archivedAt' in data) || data.archivedAt == null || data.archivedAt is timestamp)
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'name',
+          'description',
+          'color',
+          'sortOrder'
+        ])
+        && data.keys().hasAll(['ownerId', 'name', 'createdAt', 'updatedAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && isOptionalString(data, 'description', 1000)
+        && isOptionalString(data, 'color', 40)
+        && (!('sortOrder' in data) || data.sortOrder is number)
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidRelationship(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'fromPersonId',
+          'toPersonId',
+          'label',
+          'inverseLabel',
+          'notes'
+        ])
+        && data.keys().hasAll(['ownerId', 'fromPersonId', 'toPersonId', 'label', 'createdAt', 'updatedAt'])
+        && isValidDocId(data.fromPersonId)
+        && isValidDocId(data.toPersonId)
+        && data.fromPersonId != data.toPersonId
+        && data.label is string
+        && data.label.size() >= 1
+        && data.label.size() <= 120
+        && isOptionalString(data, 'inverseLabel', 120)
+        && isOptionalString(data, 'notes', 2000)
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidImportantDate(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'personId',
+          'title',
+          'date',
+          'kind',
+          'repeatsAnnually',
+          'notes'
+        ])
+        && data.keys().hasAll(['ownerId', 'personId', 'title', 'date', 'kind', 'repeatsAnnually', 'createdAt', 'updatedAt'])
+        && isValidDocId(data.personId)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && isValidFlexibleDate(data.date)
+        && data.kind in ['birthday', 'anniversary', 'holiday', 'custom']
+        && data.repeatsAnnually is bool
+        && isOptionalString(data, 'notes', 2000)
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidPersonNote(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'personId',
+          'body',
+          'title',
+          'pinned'
+        ])
+        && data.keys().hasAll(['ownerId', 'personId', 'body', 'pinned', 'createdAt', 'updatedAt'])
+        && isValidDocId(data.personId)
+        && isOptionalString(data, 'title', 200)
+        && data.body is string
+        && data.body.size() <= 20000
+        && data.pinned is bool
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidMemory(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'title',
+          'peopleIds',
+          'startDate',
+          'endDate',
+          'location',
+          'description',
+          'tags',
+          'photos'
+        ])
+        && data.keys().hasAll(['ownerId', 'title', 'peopleIds', 'startDate', 'createdAt', 'updatedAt'])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.peopleIds is list
+        && data.peopleIds.size() <= 200
+        && data.startDate is timestamp
+        && (!('endDate' in data) || (data.endDate is timestamp && data.endDate >= data.startDate))
+        && isOptionalString(data, 'location', 300)
+        && isOptionalString(data, 'description', 20000)
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 50))
+        && (!('photos' in data) || (data.photos is list && data.photos.size() <= 100))
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidInteraction(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'personId',
+          'kind',
+          'occurredAt',
+          'summary',
+          'notes'
+        ])
+        && data.keys().hasAll(['ownerId', 'personId', 'kind', 'occurredAt', 'createdAt', 'updatedAt'])
+        && isValidDocId(data.personId)
+        && data.kind in ['call', 'message', 'email', 'visit', 'event', 'other']
+        && data.occurredAt is timestamp
+        && isOptionalString(data, 'summary', 500)
+        && isOptionalString(data, 'notes', 10000)
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
+    function isValidReminder(data) {
+      return data.keys().hasOnly([
+          'ownerId',
+          'createdAt',
+          'updatedAt',
+          'deletionPending',
+          'title',
+          'remindAt',
+          'status',
+          'personId',
+          'importantDateId',
+          'memoryId',
+          'notes'
+        ])
+        && data.keys().hasAll(['ownerId', 'title', 'remindAt', 'status', 'createdAt', 'updatedAt'])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.remindAt is timestamp
+        && data.status in ['scheduled', 'sent', 'dismissed', 'snoozed']
+        && isOptionalDocId(data, 'personId')
+        && isOptionalDocId(data, 'importantDateId')
+        && isOptionalDocId(data, 'memoryId')
+        && isOptionalString(data, 'notes', 2000)
+        && isOptionalBool(data, 'deletionPending')
+        && isValidTimestamps(data);
+    }
+
     match /users/{userId} {
+      allow get: if isSignedIn() && userId == request.auth.uid;
+      allow list: if false;
       allow create: if isSignedIn()
         && userId == request.auth.uid
-        && request.resource.data.ownerId == request.auth.uid;
-      allow read: if isSignedIn() && userId == request.auth.uid;
-      allow delete: if ownsExistingDocument() && userId == request.auth.uid;
+        && ownsIncomingDocument()
+        && isValidUser(request.resource.data, userId);
       allow update: if ownsExistingDocument()
         && ownsIncomingDocument()
-        && userId == request.auth.uid;
+        && userId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidUser(request.resource.data, userId);
+      allow delete: if ownsExistingDocument() && userId == request.auth.uid;
     }
 
     // Derived uniqueness claims for Google contact links; no credentials or contact data.
     match /googleContactLinks/{claimId} {
-      allow get: if isSignedIn() && (!exists(/databases/$(database)/documents/googleContactLinks/$(claimId)) || ownsExistingDocument());
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
       allow list, delete: if ownsExistingDocument();
       allow create: if ownsIncomingDocument()
         && request.resource.data.keys().hasOnly(['ownerId', 'personId'])
+        && request.resource.data.keys().hasAll(['ownerId', 'personId'])
+        && isValidDocId(request.resource.data.personId)
+        && existsAfter(/databases/$(database)/documents/people/$(request.resource.data.personId))
         && getAfter(/databases/$(database)/documents/people/$(request.resource.data.personId)).data.ownerId == request.auth.uid;
-      allow update: if ownsExistingDocument() && ownsIncomingDocument()
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId'])
         && request.resource.data.keys().hasOnly(['ownerId', 'personId'])
+        && request.resource.data.keys().hasAll(['ownerId', 'personId'])
+        && isValidDocId(request.resource.data.personId)
         && (request.resource.data.personId == resource.data.personId
           || (!exists(/databases/$(database)/documents/people/$(resource.data.personId))
+            && existsAfter(/databases/$(database)/documents/people/$(request.resource.data.personId))
             && getAfter(/databases/$(database)/documents/people/$(request.resource.data.personId)).data.ownerId == request.auth.uid));
     }
 
-    match /{collection}/{documentId} {
-      allow create: if collection in [
-        'people',
-        'relationships',
-        'importantDates',
-        'personNotes',
-        'memories',
-        'interactions',
-        'groups',
-        'reminders'
-      ] && ownsIncomingDocument();
-      // Transactions must be able to check a destination before creating it.
-      // This grants no access to an existing record owned by someone else.
-      allow get: if isSignedIn()
-        && collection in ['people', 'relationships', 'importantDates', 'personNotes', 'memories', 'interactions', 'groups', 'reminders']
-        && (!exists(/databases/$(database)/documents/$(collection)/$(documentId)) || ownsExistingDocument());
-      allow list, delete: if collection in [
-        'people',
-        'relationships',
-        'importantDates',
-        'personNotes',
-        'memories',
-        'interactions',
-        'groups',
-        'reminders'
-      ] && ownsExistingDocument();
-      allow update: if collection in [
-        'people',
-        'relationships',
-        'importantDates',
-        'personNotes',
-        'memories',
-        'interactions',
-        'groups',
-        'reminders'
-      ] && ownsExistingDocument() && ownsIncomingDocument();
+    // Transactions must be able to check a missing destination before creating it.
+    // This grants no access to an existing record owned by someone else.
+    match /people/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidPerson(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidPerson(request.resource.data);
+    }
+
+    match /groups/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidGroup(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidGroup(request.resource.data);
+    }
+
+    match /relationships/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidRelationship(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidRelationship(request.resource.data);
+    }
+
+    match /importantDates/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidImportantDate(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidImportantDate(request.resource.data);
+    }
+
+    match /personNotes/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidPersonNote(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidPersonNote(request.resource.data);
+    }
+
+    match /memories/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidMemory(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidMemory(request.resource.data);
+    }
+
+    match /interactions/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidInteraction(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidInteraction(request.resource.data);
+    }
+
+    match /reminders/{documentId} {
+      allow get: if isSignedIn() && (resource == null || ownsExistingDocument());
+      allow list, delete: if ownsExistingDocument();
+      allow create: if ownsIncomingDocument() && isValidReminder(request.resource.data);
+      allow update: if ownsExistingDocument()
+        && ownsIncomingDocument()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidReminder(request.resource.data);
     }
   }
 }

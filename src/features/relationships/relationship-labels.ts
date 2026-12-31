@@ -81,6 +81,38 @@ export function getOtherRelationshipPersonId(
   return null;
 }
 
+export function getRelationshipFormValues(
+  relationship: Relationship | null,
+  currentPersonId: string,
+  locale: Locale = "en",
+) {
+  if (!relationship) {
+    return {
+      otherPersonId: "",
+      label: "",
+      inverseLabel: "",
+      notes: "",
+    };
+  }
+
+  const otherPersonId =
+    getOtherRelationshipPersonId(relationship, currentPersonId) ?? "";
+  const isReverse = relationship.toPersonId === currentPersonId;
+
+  return {
+    otherPersonId,
+    label: getRelationshipLabelFromPerspective(
+      relationship,
+      currentPersonId,
+      locale,
+    ),
+    inverseLabel: isReverse
+      ? relationship.label
+      : (relationship.inverseLabel ?? ""),
+    notes: relationship.notes ?? "",
+  };
+}
+
 function normalizeLabel(label: string) {
   return label.trim().toLocaleLowerCase();
 }

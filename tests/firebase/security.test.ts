@@ -10,6 +10,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -166,11 +167,14 @@ it("Contacts uniqueness claims prevent competing links and recover after person 
     resourceName: "people/c2",
     values: { displayName: "Google name" },
   };
+  const now = Timestamp.now();
   for (const id of ["manual1", "manual2"])
     await setDoc(doc(alice, "people", id), {
       ownerId: "alice",
       displayName: "Manual",
       source: "manual",
+      createdAt: now,
+      updatedAt: now,
     });
   const targets = await Promise.all(
     ["manual1", "manual2"].map(
@@ -205,22 +209,96 @@ it("Contacts uniqueness claims prevent competing links and recover after person 
   );
 });
 
+function validDoc(name: string, ownerId: string) {
+  const stamp = Timestamp.fromMillis(1234);
+  const base = { ownerId, createdAt: stamp, updatedAt: stamp };
+  switch (name) {
+    case "people":
+      return { ...base, displayName: "Alice", source: "manual" };
+    case "groups":
+      return { ...base, name: "Family" };
+    case "relationships":
+      return {
+        ...base,
+        fromPersonId: "p1",
+        toPersonId: "p2",
+        label: "Friend",
+      };
+    case "importantDates":
+      return {
+        ...base,
+        personId: "p1",
+        title: "Birthday",
+        date: { month: 5, day: 10, precision: "month-day" },
+        kind: "birthday",
+        repeatsAnnually: true,
+      };
+    case "personNotes":
+      return { ...base, personId: "p1", body: "Note text", pinned: false };
+    case "memories":
+      return { ...base, title: "Trip", peopleIds: ["p1"], startDate: stamp };
+    case "interactions":
+      return {
+        ...base,
+        personId: "p1",
+        kind: "call",
+        occurredAt: stamp,
+      };
+    case "reminders":
+      return {
+        ...base,
+        title: "Call Alice",
+        remindAt: stamp,
+        status: "scheduled",
+      };
+    default:
+      return base;
+  }
+}
+
+function validUpdate(name: string) {
+  switch (name) {
+    case "people":
+      return { displayName: "Alice Updated" };
+    case "groups":
+      return { name: "Close Family" };
+    case "relationships":
+      return { label: "Best Friend" };
+    case "personNotes":
+      return { body: "Updated note" };
+    case "interactions":
+      return { summary: "Updated summary" };
+    default:
+      return { title: "changed" };
+  }
+}
+
 describe("deployed rule source against Firestore", () => {
   for (const name of collections)
     it(`${name}: isolates owners and rejects reassignment`, async () => {
       const alice = env.authenticatedContext("alice").firestore();
       const bob = env.authenticatedContext("bob").firestore();
       const guest = env.unauthenticatedContext().firestore();
-      await assertSucceeds(setDoc(doc(alice, name, "a"), { ownerId: "alice" }));
+      await assertSucceeds(
+        setDoc(doc(alice, name, "a"), validDoc(name, "alice")),
+      );
       for (const db of [bob, guest]) {
         await assertFails(getDoc(doc(db, name, "a")));
         await assertFails(updateDoc(doc(db, name, "a"), { ownerId: "bob" }));
         await assertFails(deleteDoc(doc(db, name, "a")));
         await assertFails(
-          setDoc(doc(db, name, "forged"), { ownerId: "alice" }),
+          setDoc(doc(db, name, "forged"), validDoc(name, "alice")),
         );
       }
       await assertFails(updateDoc(doc(alice, name, "a"), { ownerId: "bob" }));
+      await assertFails(
+        updateDoc(doc(alice, name, "a"), {
+          createdAt: Timestamp.fromMillis(9999),
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(alice, name, "a"), { unknownAdminFlag: true }),
+      );
       await assertFails(getDocs(collection(alice, name)));
       await assertFails(
         getDocs(query(collection(bob, name), where("ownerId", "==", "alice"))),
@@ -235,22 +313,61 @@ describe("deployed rule source against Firestore", () => {
         ).size,
         1,
       );
-      await assertSucceeds(
-        updateDoc(doc(alice, name, "a"), { title: "changed" }),
-      );
+      await assertSucceeds(updateDoc(doc(alice, name, "a"), validUpdate(name)));
       await assertSucceeds(deleteDoc(doc(alice, name, "a")));
     });
-  it("protects profiles and denies unknown collections", async () => {
+  it("protects profiles, enforces schema/size bounds, and denies unknown collections", async () => {
     const alice = env.authenticatedContext("alice").firestore();
     const bob = env.authenticatedContext("bob").firestore();
+    const stamp = Timestamp.fromMillis(1234);
     await assertSucceeds(
-      setDoc(doc(alice, "users", "alice"), { ownerId: "alice" }),
+      setDoc(doc(alice, "users", "alice"), {
+        ownerId: "alice",
+        uid: "alice",
+        displayName: "Alice",
+        locale: "en",
+        createdAt: stamp,
+        updatedAt: stamp,
+      }),
     );
     await assertFails(getDoc(doc(bob, "users", "alice")));
     await assertFails(
       updateDoc(doc(alice, "users", "alice"), { ownerId: "bob" }),
     );
-    await assertFails(setDoc(doc(alice, "unknown", "a"), { ownerId: "alice" }));
+    await assertFails(
+      updateDoc(doc(alice, "users", "alice"), {
+        createdAt: Timestamp.fromMillis(9999),
+      }),
+    );
+    await assertFails(
+      updateDoc(doc(alice, "users", "alice"), { locale: "invalid" }),
+    );
+    await assertFails(
+      setDoc(doc(alice, "people", "oversized"), {
+        ...validDoc("people", "alice"),
+        displayName: "x".repeat(201),
+      }),
+    );
+    await assertFails(
+      setDoc(doc(alice, "people", "bad-source"), {
+        ...validDoc("people", "alice"),
+        source: "evil",
+      }),
+    );
+    await assertFails(
+      setDoc(doc(alice, "relationships", "self"), {
+        ...validDoc("relationships", "alice"),
+        fromPersonId: "same",
+        toPersonId: "same",
+      }),
+    );
+    await assertFails(
+      setDoc(doc(alice, "unknown", "a"), {
+        ownerId: "alice",
+        createdAt: stamp,
+        updatedAt: stamp,
+      }),
+    );
   });
 });
 
@@ -270,7 +387,7 @@ it("real repository transactions create, retry, validate references and enforce 
     repo.create("alice", { ...input, displayName: "Changed" }, "a"),
   );
   await assert.rejects(repo.update("alice", "a", { groupIds: ["missing"] }));
-  await setDoc(doc(alice, "groups", "g"), { ownerId: "alice" });
+  await setDoc(doc(alice, "groups", "g"), validDoc("groups", "alice"));
   await repo.update("alice", "a", { groupIds: ["g"] });
   const bobRepo = new OwnedFirestoreRepository<Person>(
     "people",
@@ -278,7 +395,7 @@ it("real repository transactions create, retry, validate references and enforce 
   );
   await assert.rejects(bobRepo.update("bob", "a", { displayName: "stolen" }));
   await updateDoc(doc(alice, "people", "a"), {
-    deletionPending: { target: "a" },
+    deletionPending: true,
   });
   await assert.rejects(repo.update("alice", "a", { displayName: "late" }));
 });
@@ -296,6 +413,7 @@ it("cursor pages preserve ties, owner scope, filters and complete bounded indexe
         batch.set(doc(ctx.firestore(), "people", String(i).padStart(5, "0")), {
           ownerId: "alice",
           displayName: "Same",
+          source: "manual",
           createdAt: Timestamp.now(),
           updatedAt: Timestamp.now(),
         });
@@ -422,7 +540,6 @@ it("real import transactions preserve timestamps and references, retry safely an
 
 it("intended profile, recent, membership and scheduled-reminder queries are owner scoped", async () => {
   const db = env.authenticatedContext("alice").firestore();
-  const stamp = Timestamp.fromMillis(1234);
   const shapes = [
     ["interactions", "personId", "p"],
     ["importantDates", "personId", "p"],
@@ -433,13 +550,14 @@ it("intended profile, recent, membership and scheduled-reminder queries are owne
     ["memories", "peopleIds", ["p"]],
   ] as const;
   for (const [name, field, value] of shapes) {
+    const base = validDoc(name, "alice");
     await setDoc(doc(db, name, field), {
-      ownerId: "alice",
-      [field]: value,
-      startDate: stamp,
-      occurredAt: stamp,
-      status: "scheduled",
-      remindAt: stamp,
+      ...base,
+      ...(name === "relationships" && field === "fromPersonId"
+        ? { fromPersonId: "p", toPersonId: "q" }
+        : name === "relationships" && field === "toPersonId"
+          ? { fromPersonId: "q", toPersonId: "p" }
+          : { [field]: value }),
     });
     const result = await getDocs(
       query(
@@ -490,15 +608,31 @@ it("intended profile, recent, membership and scheduled-reminder queries are owne
   );
 });
 
-it("profile locale writes preserve identity and reject missing/foreign profiles", async () => {
+it("profile upsert preserves createdAt and locale writes preserve identity and reject missing/foreign profiles", async () => {
   const { UserProfilesRepository } =
     await import("../../src/repositories/users");
   const aliceDb = env.authenticatedContext("alice").firestore();
-  await setDoc(doc(aliceDb, "users", "alice"), {
-    ownerId: "alice",
-    displayName: "Authored name",
-  });
   const alice = new UserProfilesRepository(aliceDb as never);
+  await alice.upsert("alice", {
+    uid: "alice",
+    displayName: "Authored name",
+    email: "alice@example.test",
+    photoURL: "",
+    providerId: "google.com",
+  });
+  const firstProfile = (await getDoc(doc(aliceDb, "users", "alice"))).data()!;
+  await alice.upsert("alice", {
+    uid: "alice",
+    displayName: "Authored name",
+    email: "alice@example.test",
+    photoURL: "",
+    providerId: "google.com",
+  });
+  const secondProfile = (await getDoc(doc(aliceDb, "users", "alice"))).data()!;
+  assert.equal(
+    secondProfile.createdAt.toMillis(),
+    firstProfile.createdAt.toMillis(),
+  );
   for (const locale of ["pt", "fr", "es", "en"]) {
     await alice.updateLocale("alice", locale);
     const profile = (await getDoc(doc(aliceDb, "users", "alice"))).data()!;
@@ -511,4 +645,31 @@ it("profile locale writes preserve identity and reject missing/foreign profiles"
   );
   await assert.rejects(bob.updateLocale("alice", "es"));
   await assert.rejects(bob.updateLocale("bob", "pt"));
+});
+
+it("repository updates can clear optional fields using deleteField()", async () => {
+  const aliceDb = env.authenticatedContext("alice").firestore();
+  const people = new OwnedFirestoreRepository<Person>(
+    "people",
+    aliceDb as never,
+  );
+  const id = await people.create("alice", {
+    displayName: "Maria Silva (Mari)",
+    firstName: "Maria",
+    lastName: "Silva",
+    nickname: "Mari",
+    birthday: { year: 1990, month: 5, day: 10, precision: "full" },
+    source: "manual",
+  });
+  await people.update("alice", id, {
+    displayName: "Maria",
+    lastName: deleteField(),
+    nickname: deleteField(),
+    birthday: deleteField(),
+  });
+  const updated = await people.getById("alice", id);
+  assert.equal(updated?.displayName, "Maria");
+  assert.equal(updated?.lastName, undefined);
+  assert.equal(updated?.nickname, undefined);
+  assert.equal(updated?.birthday, undefined);
 });

@@ -11,11 +11,17 @@ export class PeopleRepository extends OwnedFirestoreRepository<Person> {
 
     return people
       .filter((person) => !person.archivedAt)
-      .sort((first, second) => first.displayName.localeCompare(second.displayName));
+      .sort((first, second) =>
+        first.displayName.localeCompare(second.displayName),
+      );
   }
 
   archive(ownerId: string, id: string) {
     return this.update(ownerId, id, { archivedAt: new Date() });
+  }
+
+  unarchive(ownerId: string, id: string) {
+    return this.update(ownerId, id, { archivedAt: null });
   }
 }
 

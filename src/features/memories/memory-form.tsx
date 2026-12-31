@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Timestamp } from "firebase/firestore";
+import { deleteField, Timestamp } from "firebase/firestore";
 import { ArrowLeft, Save, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -136,21 +136,12 @@ export function MemoryForm({
       setFormError(null);
 
       try {
-        const payload = {
+        const basePayload = {
           title: values.title,
           peopleIds: selectedPeopleIds,
           startDate: Timestamp.fromDate(
             new Date(`${values.startDate}T00:00:00`),
           ),
-          ...(values.endDate
-            ? {
-                endDate: Timestamp.fromDate(
-                  new Date(`${values.endDate}T00:00:00`),
-                ),
-              }
-            : {}),
-          ...(values.location ? { location: values.location } : {}),
-          ...(values.description ? { description: values.description } : {}),
           tags: [
             ...new Set(
               (values.tags ?? "")
@@ -163,12 +154,34 @@ export function MemoryForm({
         };
 
         if (memory) {
-          await memoriesRepository.update(user.uid, memory.id, payload);
+          await memoriesRepository.update(user.uid, memory.id, {
+            ...basePayload,
+            endDate: values.endDate
+              ? Timestamp.fromDate(new Date(`${values.endDate}T00:00:00`))
+              : deleteField(),
+            location: values.location ? values.location : deleteField(),
+            description: values.description
+              ? values.description
+              : deleteField(),
+          });
           router.push(`/memories/${memory.id}`);
         } else {
           const id = await memoriesRepository.create(
             user.uid,
-            payload,
+            {
+              ...basePayload,
+              ...(values.endDate
+                ? {
+                    endDate: Timestamp.fromDate(
+                      new Date(`${values.endDate}T00:00:00`),
+                    ),
+                  }
+                : {}),
+              ...(values.location ? { location: values.location } : {}),
+              ...(values.description
+                ? { description: values.description }
+                : {}),
+            },
             (requestId.current ??= crypto.randomUUID()),
           );
           router.push(`/memories/${id}`);

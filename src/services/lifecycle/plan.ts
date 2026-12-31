@@ -17,7 +17,7 @@ export type RecordData = {
 };
 export type Snapshot = Record<Collection, RecordData[]>;
 export type Target = {
-  collection: "people" | "importantDates" | "memories";
+  collection: "people" | "groups" | "importantDates" | "memories";
   id: string;
 };
 export type Action = {
@@ -141,6 +141,16 @@ export function buildPlan(
               ),
             },
           });
+        } else if (collection === "people" && target.collection === "groups") {
+          actions.push({
+            collection,
+            record,
+            patch: {
+              groupIds: (record.groupIds as string[]).filter(
+                (id) => id !== target.id,
+              ),
+            },
+          });
         } else actions.push({ collection, record });
       } else {
         const missing = references(collection, record).filter(
@@ -192,7 +202,7 @@ export function buildPlan(
 }
 
 export type Backend = {
-  load: (ownerId: string) => Promise<Snapshot>;
+  load: (ownerId: string, target?: Target) => Promise<Snapshot>;
   lock: (plan: Plan) => Promise<boolean>;
   apply: (plan: Plan, actions: Action[], finish?: boolean) => Promise<void>;
 };
@@ -293,7 +303,7 @@ export async function executePlan(
   progress: (count: number) => void = () => {},
 ) {
   if (plan.target && !(await backend.lock(plan))) {
-    const remaining = await backend.load(plan.ownerId);
+    const remaining = await backend.load(plan.ownerId, plan.target);
     if (
       lifecycleCollections.some((key) =>
         remaining[key].some((record) =>
@@ -309,7 +319,7 @@ export async function executePlan(
   }
   const fresh = buildPlan(
     plan.ownerId,
-    await backend.load(plan.ownerId),
+    await backend.load(plan.ownerId, plan.target),
     plan.target,
   );
   if (canonical(fresh.actions) !== canonical(plan.actions))
@@ -337,7 +347,7 @@ export async function executePlan(
   if (plan.target) {
     const remaining = buildPlan(
       plan.ownerId,
-      await backend.load(plan.ownerId),
+      await backend.load(plan.ownerId, plan.target),
       plan.target,
     );
     if (remaining.actions.length) throw new Error("changed-plan");

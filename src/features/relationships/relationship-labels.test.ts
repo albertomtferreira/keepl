@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  getRelationshipFormValues,
   getRelationshipLabelFromPerspective,
   resolveInverseRelationshipLabel,
 } from "@/features/relationships/relationship-labels";
@@ -16,9 +17,16 @@ describe("relationship label helpers", () => {
   });
 
   it("uses the stored label from the source person's perspective", () => {
-    const relationship = makeRelationship({ fromPersonId: "maria", toPersonId: "sofia", label: "mother" });
+    const relationship = makeRelationship({
+      fromPersonId: "maria",
+      toPersonId: "sofia",
+      label: "mother",
+    });
 
-    assert.equal(getRelationshipLabelFromPerspective(relationship, "maria"), "mother");
+    assert.equal(
+      getRelationshipLabelFromPerspective(relationship, "maria"),
+      "mother",
+    );
   });
 
   it("uses the explicit inverse label from the target person's perspective", () => {
@@ -29,17 +37,53 @@ describe("relationship label helpers", () => {
       inverseLabel: "daughter",
     });
 
-    assert.equal(getRelationshipLabelFromPerspective(relationship, "sofia"), "daughter");
+    assert.equal(
+      getRelationshipLabelFromPerspective(relationship, "sofia"),
+      "daughter",
+    );
   });
 
   it("falls back to a known inverse label from the target person's perspective", () => {
-    const relationship = makeRelationship({ fromPersonId: "maria", toPersonId: "sofia", label: "parent" });
+    const relationship = makeRelationship({
+      fromPersonId: "maria",
+      toPersonId: "sofia",
+      label: "parent",
+    });
 
-    assert.equal(getRelationshipLabelFromPerspective(relationship, "sofia"), "child");
+    assert.equal(
+      getRelationshipLabelFromPerspective(relationship, "sofia"),
+      "child",
+    );
+  });
+
+  it("swaps label and inverseLabel when editing from the reverse person's profile", () => {
+    const relationship = makeRelationship({
+      fromPersonId: "maria",
+      toPersonId: "sofia",
+      label: "mother",
+      inverseLabel: "daughter",
+      notes: "Family",
+    });
+
+    assert.deepEqual(getRelationshipFormValues(relationship, "maria"), {
+      otherPersonId: "sofia",
+      label: "mother",
+      inverseLabel: "daughter",
+      notes: "Family",
+    });
+    assert.deepEqual(getRelationshipFormValues(relationship, "sofia"), {
+      otherPersonId: "maria",
+      label: "daughter",
+      inverseLabel: "mother",
+      notes: "Family",
+    });
   });
 });
 
-function makeRelationship(overrides: Pick<Relationship, "fromPersonId" | "toPersonId" | "label"> & Partial<Relationship>): Relationship {
+function makeRelationship(
+  overrides: Pick<Relationship, "fromPersonId" | "toPersonId" | "label"> &
+    Partial<Relationship>,
+): Relationship {
   return {
     id: "relationship-1",
     ownerId: "owner-1",

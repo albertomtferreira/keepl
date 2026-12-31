@@ -183,6 +183,20 @@ for (const collection of ["importantDates", "memories"] as const)
     assert.equal(store.read().people.length, 2);
   });
 
+test("group deletion detaches groupIds from people without deleting people", async () => {
+  const store = fake();
+  const plan = buildPlan("alice", await store.backend.load("alice"), {
+    collection: "groups",
+    id: "g",
+  });
+  await executePlan(plan, store.backend);
+  const data = store.read();
+  assert.equal(data.groups.length, 0);
+  assert.equal(data.people.length, 2);
+  assert.deepEqual(data.people.find((item) => item.id === "a")?.groupIds, []);
+  assert.equal(store.log.at(-1), "delete:groups/g");
+});
+
 test("owner isolation and denied reads prevent discovery/deletion; archived people are valid sources", async () => {
   const initial = fixture();
   initial.personNotes.push(
@@ -372,4 +386,55 @@ test("chunk validation detects a dependency restored after review before writing
     /changed-plan/,
   );
   assert.equal(store.log.length, 0);
+});
+
+test("executePlan passes scoped target to backend.load for targeted deletions and undefined for orphan review", async () => {
+  const store = fake();
+  const seenTargets: unknown[] = [];
+  const instrumented: Backend = {
+    ...store.backend,
+    async load(ownerId, target) {
+      seenTargets.push(target);
+      return store.backend.load(ownerId, target);
+    },
+  };
+
+  const target = { collection: "importantDates", id: "d" } as const;
+  const deletePlan = buildPlan(
+    "alice",
+    await store.backend.load("alice", target),
+    target,
+  );
+  await executePlan(deletePlan, instrumented);
+  assert.ok(seenTargets.length > 0);
+  assert.ok(
+    seenTargets.every(
+      (seen) =>
+        typeof seen === "object" &&
+        seen !== null &&
+        "collection" in seen &&
+        "id" in seen &&
+        seen.collection === "importantDates" &&
+        seen.id === "d",
+    ),
+  );
+
+  seenTargets.length = 0;
+  const orphanData = fixture();
+  orphanData.people = orphanData.people.filter((item) => item.id !== "a");
+  const orphanStore = fake(orphanData);
+  const orphanBackend: Backend = {
+    ...orphanStore.backend,
+    async load(ownerId, seenTarget) {
+      seenTargets.push(seenTarget);
+      return orphanStore.backend.load(ownerId, seenTarget);
+    },
+  };
+  const repairPlan = buildPlan(
+    "alice",
+    await orphanStore.backend.load("alice"),
+  );
+  await executePlan(repairPlan, orphanBackend);
+  assert.ok(seenTargets.length > 0);
+  assert.ok(seenTargets.every((seen) => seen === undefined));
 });

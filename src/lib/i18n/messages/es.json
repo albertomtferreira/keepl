@@ -100,7 +100,21 @@
     "noMatches": "Sin resultados",
     "addFirstPerson": "Añade tu primera persona",
     "tryAnotherSearch": "Prueba otra búsqueda o grupo.",
-    "firstPersonHint": "Empieza con un nombre y añade detalles cuando importen."
+    "firstPersonHint": "Empieza con un nombre y añade detalles cuando importen.",
+    "activeTab": "Activas",
+    "archivedTab": "Archivadas ({count})",
+    "restore": "Restaurar",
+    "restorePerson": "Restaurar a {name}",
+    "noArchivedPeople": "No hay personas archivadas",
+    "noArchivedHint": "Las personas que archives aparecerán aquí para poder restaurarlas en cualquier momento.",
+    "manageGroups": "Gestionar grupos",
+    "hideGroups": "Ocultar grupos",
+    "renameGroup": "Renombrar grupo",
+    "deleteGroup": "Eliminar grupo",
+    "deleteGroupConfirm": "¿Eliminar el grupo {name}? Las personas de este grupo se conservarán.",
+    "groupNameRequired": "El nombre del grupo es obligatorio.",
+    "groupDuplicate": "Ya existe un grupo con ese nombre.",
+    "noGroupsYet": "Aún no hay grupos. Crea uno desde el formulario de una persona o abajo."
   },
   "memoriesPage": {
     "searchPlaceholder": "Buscar recuerdos",
@@ -190,7 +204,9 @@
     "empty": "Añade cumpleaños, aniversarios o fechas importantes desde el perfil de una persona.",
     "personalReminder": "Recordatorio personal",
     "someone": "Alguien",
-    "open": "Abrir"
+    "open": "Abrir",
+    "dismiss": "Descartar",
+    "dismissReminder": "Descartar recordatorio {title}"
   },
   "personForm": {
     "firstName": "Nombre",
@@ -208,7 +224,15 @@
     "signInSave": "Vuelve a iniciar sesión antes de guardar.",
     "saveError": "No se pudo guardar esta persona.",
     "validationFirstName": "El nombre es obligatorio",
-    "validationEmail": "Usa un correo electrónico válido"
+    "validationEmail": "Usa un correo electrónico válido",
+    "phones": "Teléfonos",
+    "emails": "Correos electrónicos",
+    "contactLabel": "Etiqueta (opcional)",
+    "contactLabelPlaceholder": "Móvil, Trabajo, Casa...",
+    "addPhone": "Añadir teléfono",
+    "removePhone": "Quitar teléfono {count}",
+    "addEmail": "Añadir correo",
+    "removeEmail": "Quitar correo {count}"
   },
   "settings": {
     "account": "Cuenta",
@@ -291,7 +315,13 @@
     "restorePolicy": "Los registros seleccionados se restauran como nuevas copias con nuevos ID. Los existentes nunca se sobrescriben ni se vinculan automáticamente. Selecciona también las dependencias. Se guardan grupos de hasta 100; los anteriores permanecen tras un fallo. Reintenta con el mismo archivo y selección para continuar.",
     "candidate": "Posible coincidencia — selecciona para crear una copia independiente",
     "dependencies": "Selecciona los registros referenciados o desmarca los dependientes antes de confirmar:",
-    "progress": "{count} de {total} registros guardados o ya restaurados."
+    "progress": "{count} de {total} registros guardados o ya restaurados.",
+    "filterRecords": "Filtrar registros de la vista previa",
+    "selectedOfTotal": "{selected} de {total} seleccionados",
+    "showRecords": "Mostrar registros ({count})",
+    "hideRecords": "Ocultar registros",
+    "showMoreRecords": "Mostrar {count} más",
+    "noMatchingRecords": "Ningún registro coincide con el filtro."
   },
   "personProfile": {
     "loading": "Cargando persona...",
@@ -310,7 +340,8 @@
     "groups": "Grupos",
     "empty": "Todavía no hay nada aquí.",
     "editTitle": "Editar persona",
-    "editDescription": "Actualiza los detalles que guardas sobre {name}."
+    "editDescription": "Actualiza los detalles que guardas sobre {name}.",
+    "archivedBanner": "Esta persona está archivada y oculta de las listas activas."
   },
   "interactions": {
     "call": "Llamada",

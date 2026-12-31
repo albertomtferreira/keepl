@@ -1,5 +1,5 @@
 import { flexibleDateFromInput } from "@/lib/dates/flexible-date";
-import type { FlexibleDate, Group, Person } from "@/types";
+import type { ContactPoint, FlexibleDate, Group, Person } from "@/types";
 import type { Locale } from "@/types/i18n";
 import { defaultLocale } from "@/lib/i18n/config";
 import { formatDate, formatMonthDay } from "@/lib/i18n/format";
@@ -52,4 +52,27 @@ export function groupNamesForPerson(
 ) {
   const groupMap = new Map(groups.map((group) => [group.id, group.name]));
   return person.groupIds?.map((id) => groupMap.get(id)).filter(Boolean) ?? [];
+}
+
+export function normalizeContactPoints(
+  points?: Array<{ label?: string; value: string; primary?: boolean }>,
+): ContactPoint[] {
+  const cleaned = (points ?? [])
+    .map((point) => ({
+      value: point.value.trim(),
+      label: point.label?.trim() || undefined,
+      primary: Boolean(point.primary),
+    }))
+    .filter((point) => Boolean(point.value));
+
+  if (!cleaned.length) {
+    return [];
+  }
+
+  const hasPrimary = cleaned.some((point) => point.primary);
+  return cleaned.map((point, index) => ({
+    value: point.value,
+    ...(point.label ? { label: point.label } : {}),
+    ...(point.primary || (!hasPrimary && index === 0) ? { primary: true } : {}),
+  }));
 }

@@ -83,17 +83,18 @@ it("validates bearer, origin, media targets, malformed JSON and session paths", 
   for (const url of [
     "http://lh3.googleusercontent.com/x",
     "https://evil.test/x",
+    "https://evil.bc.googleusercontent.com/x",
+    "https://storage.googleusercontent.com/bucket/x",
     "https://lh3.googleusercontent.com:444/x",
     "https://user:secret@lh3.googleusercontent.com/x",
     "https://lh3.googleusercontent.com/x?accessToken=secret",
   ])
     assert.equal(isAllowedGooglePhotosMediaUrl(url), false);
-  assert.equal(
-    isAllowedGooglePhotosMediaUrl(
-      "https://lh3.googleusercontent.com/x=w640-h480",
-    ),
-    true,
-  );
+  for (const url of [
+    "https://lh3.googleusercontent.com/x=w640-h480",
+    "https://video-downloads.googleusercontent.com/x",
+  ])
+    assert.equal(isAllowedGooglePhotosMediaUrl(url), true);
   assert.equal(
     (
       await POST(
@@ -138,6 +139,27 @@ it("forwards only header credentials, rejects redirects, disables caches and red
     assert.equal(result.status, 403);
     assert.equal(result.headers.get("cache-control"), "no-store");
     assert.equal((await result.text()).includes("secret"), false);
+
+    globalThis.fetch = async (_url, init) => {
+      assert.ok(init?.signal instanceof AbortSignal);
+      assert.equal(new Headers(init?.headers).get("content-type"), null);
+      return new Response("too large", {
+        status: 200,
+        headers: {
+          "content-type": "image/jpeg",
+          "content-length": String(60 * 1024 * 1024),
+        },
+      });
+    };
+    const oversized = await proxyPhotos(
+      new Request("https://keepl.test/api", {
+        headers: { Authorization: "Bearer secret" },
+      }),
+      "https://lh3.googleusercontent.com/photo",
+      {},
+      true,
+    );
+    assert.equal(oversized.status, 413);
   } finally {
     globalThis.fetch = original;
   }

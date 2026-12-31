@@ -13,7 +13,10 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { searchLocalRecords } from "@/lib/search/local-search";
+import {
+  buildLocalSearchIndex,
+  queryLocalSearchIndex,
+} from "@/lib/search/local-search";
 import { LoadState } from "@/components/ui/load-state";
 import { ReadFailure, settleReads } from "@/lib/async/settle";
 import { useAuth } from "@/lib/auth/auth-context";
@@ -154,9 +157,9 @@ export function SearchClient() {
     };
   }, [t, user, attempt]);
 
-  const results = useMemo(
+  const searchIndex = useMemo(
     () =>
-      searchLocalRecords(
+      buildLocalSearchIndex(
         {
           people,
           notes,
@@ -165,21 +168,14 @@ export function SearchClient() {
           interactions,
           groups,
         },
-        query,
-        scope,
         t,
       ),
-    [
-      groups,
-      importantDates,
-      interactions,
-      memories,
-      notes,
-      people,
-      query,
-      scope,
-      t,
-    ],
+    [groups, importantDates, interactions, memories, notes, people, t],
+  );
+
+  const results = useMemo(
+    () => queryLocalSearchIndex(searchIndex, query, scope),
+    [query, scope, searchIndex],
   );
 
   const hasQuery = query.trim().length > 0;
@@ -212,6 +208,7 @@ export function SearchClient() {
             <button
               key={item.value}
               type="button"
+              aria-pressed={scope === item.value}
               onClick={() => setScope(item.value)}
               className={`h-9 shrink-0 rounded-lg border px-3 text-sm font-medium transition ${
                 scope === item.value
@@ -225,17 +222,7 @@ export function SearchClient() {
         </div>
       </div>
 
-      {error ? (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-
-      {loading ? (
-        <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
-          {t("searchPage", "loading")}
-        </div>
-      ) : !hasQuery ? (
+      {!hasQuery ? (
         <EmptyState
           title={t("searchPage", "emptyTitle")}
           description={t("searchPage", "emptyDescription")}

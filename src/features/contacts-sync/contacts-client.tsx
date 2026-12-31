@@ -23,6 +23,7 @@ import {
 import {
   changedFields,
   contactFields,
+  filterGoogleContacts,
   matchingPeople,
   type GoogleContact,
 } from "@/services/google/contacts/model";
@@ -342,9 +343,7 @@ function ContactsSession({ ownerId }: { ownerId: string }) {
               onClick={() =>
                 run(async () => {
                   const currentAccess = getContactsAccess(ownerId);
-                  // Recheck the owner-scoped link list before claiming a restored/manual person.
-                  const owned = await peopleRepository.list(ownerId);
-                  const already = owned.find(
+                  const already = people.find(
                     (p) =>
                       p.googleContact?.accountId === currentAccess.accountId &&
                       p.googleContact.resourceName ===
@@ -352,8 +351,26 @@ function ContactsSession({ ownerId }: { ownerId: string }) {
                   );
                   if (already && already.id !== review.target?.id)
                     throw new Error("contacts-linked");
-                  await confirmContact(currentAccess, review);
-                  setPeople(await peopleRepository.list(ownerId));
+                  const savedPersonId = await confirmContact(
+                    currentAccess,
+                    review,
+                  );
+                  const savedPerson = await peopleRepository.getById(
+                    ownerId,
+                    savedPersonId,
+                  );
+                  if (savedPerson) {
+                    setPeople((previous) => {
+                      const exists = previous.some(
+                        (item) => item.id === savedPerson.id,
+                      );
+                      return exists
+                        ? previous.map((item) =>
+                            item.id === savedPerson.id ? savedPerson : item,
+                          )
+                        : [...previous, savedPerson];
+                    });
+                  }
                   setReviews((previous) => previous.slice(1));
                   setSelected((previous) => {
                     const copy = { ...previous };
@@ -418,84 +435,78 @@ function ContactsSession({ ownerId }: { ownerId: string }) {
             {t("contactsSync", "searchHelp")}
           </p>
           {!contacts.length ? <p>{t("contactsSync", "empty")}</p> : null}
-          {contacts
-            .filter((c) =>
-              JSON.stringify(c.values)
-                .toLowerCase()
-                .includes(query.toLowerCase()),
-            )
-            .map((contact) => {
-              const linkedTo = linkedPerson(contact);
-              const candidates = matchingPeople(contact, people).filter(
-                (p) => !p.googleContact && !p.archivedAt,
-              );
-              return (
-                <div
-                  key={contact.resourceName}
-                  className="space-y-2 rounded border p-3"
-                >
-                  <p className="font-medium break-words">
-                    {contact.values.displayName}
+          {filterGoogleContacts(contacts, query).map((contact) => {
+            const linkedTo = linkedPerson(contact);
+            const candidates = matchingPeople(contact, people).filter(
+              (p) => !p.googleContact && !p.archivedAt,
+            );
+            return (
+              <div
+                key={contact.resourceName}
+                className="space-y-2 rounded border p-3"
+              >
+                <p className="font-medium break-words">
+                  {contact.values.displayName}
+                </p>
+                <p className="text-sm break-words">
+                  {[
+                    ...(contact.values.emails ?? []),
+                    ...(contact.values.phoneNumbers ?? []),
+                  ]
+                    .map((v) => v.value)
+                    .join(", ")}
+                </p>
+                {linkedTo ? (
+                  <p>
+                    {t("contactsSync", "alreadyLinked", {
+                      name: linkedTo.displayName,
+                    })}
                   </p>
-                  <p className="text-sm break-words">
-                    {[
-                      ...(contact.values.emails ?? []),
-                      ...(contact.values.phoneNumbers ?? []),
-                    ]
-                      .map((v) => v.value)
-                      .join(", ")}
-                  </p>
-                  {linkedTo ? (
-                    <p>
-                      {t("contactsSync", "alreadyLinked", {
-                        name: linkedTo.displayName,
-                      })}
-                    </p>
-                  ) : (
-                    <label className="block text-sm">
-                      {t("contactsSync", "destination")}
-                      <select
-                        className="mt-1 block w-full rounded border p-2"
-                        disabled={busy}
-                        value={selected[contact.resourceName] ?? ""}
-                        onChange={(e) =>
-                          setSelected((previous) => ({
-                            ...previous,
-                            [contact.resourceName]: e.target.value,
-                          }))
-                        }
-                      >
-                        <option value="">{t("contactsSync", "skip")}</option>
-                        <option value="new">
-                          {t("contactsSync", "createNew")}
+                ) : (
+                  <label className="block text-sm">
+                    {t("contactsSync", "destination")}
+                    <select
+                      className="mt-1 block w-full rounded border p-2"
+                      disabled={busy}
+                      value={selected[contact.resourceName] ?? ""}
+                      onChange={(e) =>
+                        setSelected((previous) => ({
+                          ...previous,
+                          [contact.resourceName]: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">{t("contactsSync", "skip")}</option>
+                      <option value="new">
+                        {t("contactsSync", "createNew")}
+                      </option>
+                      {candidates.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {t("contactsSync", "match", {
+                            name: p.displayName,
+                          })}
                         </option>
-                        {candidates.map((p) => (
+                      ))}
+                      {people
+                        .filter(
+                          (p) =>
+                            !p.googleContact &&
+                            !p.archivedAt &&
+                            !candidates.some((c) => c.id === p.id),
+                        )
+                        .map((p) => (
                           <option key={p.id} value={p.id}>
-                            {t("contactsSync", "match", {
+                            {t("contactsSync", "linkTo", {
                               name: p.displayName,
                             })}
                           </option>
                         ))}
-                        {people
-                          .filter(
-                            (p) =>
-                              !p.googleContact &&
-                              !p.archivedAt &&
-                              !candidates.some((c) => c.id === p.id),
-                          )
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {t("contactsSync", "linkTo", {
-                                name: p.displayName,
-                              })}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                  )}
-                </div>
-              );
-            })}
+                    </select>
+                  </label>
+                )}
+              </div>
+            );
+          })}
           <div className="flex flex-wrap gap-2">
             <Button
               disabled={busy || !Object.values(selected).some(Boolean)}

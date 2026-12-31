@@ -23,7 +23,34 @@ export function createPersonSchema(
       birthday: z.string().optional(),
       includeBirthdayYear: z.boolean().optional(),
       phone: z.string().trim().optional(),
-      email: z.string().trim().email(messages.validEmail).or(z.literal("")),
+      email: z
+        .string()
+        .trim()
+        .email(messages.validEmail)
+        .or(z.literal(""))
+        .optional(),
+      phoneNumbers: z
+        .array(
+          z.object({
+            label: z.string().trim().optional(),
+            value: z.string().trim(),
+            primary: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+      emails: z
+        .array(
+          z.object({
+            label: z.string().trim().optional(),
+            value: z
+              .string()
+              .trim()
+              .email(messages.validEmail)
+              .or(z.literal("")),
+            primary: z.boolean().optional(),
+          }),
+        )
+        .optional(),
       socialProfiles: z
         .array(
           z

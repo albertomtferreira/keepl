@@ -1,5 +1,6 @@
 "use client";
 
+import { format } from "date-fns";
 import { Timestamp } from "firebase/firestore";
 import { MessageCircle, Plus, Trash2 } from "lucide-react";
 import { useState, useRef } from "react";
@@ -35,7 +36,7 @@ export function InteractionManager({
   const [kind, setKind] = useState<InteractionKind>("message");
   const [summary, setSummary] = useState("");
   const [occurredAt, setOccurredAt] = useState(() =>
-    new Date().toISOString().slice(0, 10),
+    format(new Date(), "yyyy-MM-dd"),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<

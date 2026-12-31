@@ -14,7 +14,7 @@ export type ContactValues = Pick<Person, ContactField>;
 export type GoogleContact = { resourceName: string; values: ContactValues };
 
 const entry = z.object({
-  value: z.string().max(1000),
+  value: z.string().max(1000).optional(),
   type: z.string().optional(),
   metadata: z.object({ primary: z.boolean().optional() }).optional(),
 });
@@ -38,8 +38,8 @@ const googlePerson = z.object({
         date: z
           .object({
             year: z.number().int().optional(),
-            month: z.number().int(),
-            day: z.number().int(),
+            month: z.number().int().optional(),
+            day: z.number().int().optional(),
           })
           .optional(),
       }),
@@ -47,13 +47,38 @@ const googlePerson = z.object({
     .optional(),
 });
 
+function parseGoogleBirthday(date?: {
+  year?: number;
+  month?: number;
+  day?: number;
+}): Person["birthday"] | undefined {
+  if (!date || date.month === undefined || date.day === undefined) {
+    return undefined;
+  }
+  const year = date.year && date.year > 0 ? date.year : undefined;
+  if (
+    (year !== undefined && (year < 1 || year > 9999)) ||
+    date.month < 1 ||
+    date.month > 12 ||
+    date.day < 1 ||
+    date.day > new Date(Date.UTC(year ?? 2000, date.month, 0)).getUTCDate()
+  ) {
+    return undefined;
+  }
+  return year
+    ? { year, month: date.month, day: date.day, precision: "full" as const }
+    : { month: date.month, day: date.day, precision: "month-day" as const };
+}
+
 export function mapGoogleContact(input: unknown): GoogleContact | null {
   const p = googlePerson.parse(input);
   if (p.metadata?.deleted) return null;
   const name = p.names?.[0];
   const points = (items: z.infer<typeof entry>[] = []) =>
     items
-      .filter((e) => e.value.trim())
+      .filter((e): e is typeof e & { value: string } =>
+        Boolean(e.value?.trim()),
+      )
       .map((e) => ({
         value: e.value,
         ...(e.type ? { label: e.type } : {}),
@@ -64,14 +89,11 @@ export function mapGoogleContact(input: unknown): GoogleContact | null {
   const displayName =
     name?.displayName?.trim() || emails[0]?.value || phoneNumbers[0]?.value;
   if (!displayName) return null;
-  const d = p.birthdays?.find((b) => b.date)?.date;
-  const validDate =
-    d &&
-    (!d.year || (d.year >= 1 && d.year <= 9999)) &&
-    d.month >= 1 &&
-    d.month <= 12 &&
-    d.day >= 1 &&
-    d.day <= new Date(Date.UTC(d.year || 2000, d.month, 0)).getUTCDate();
+  const birthday = p.birthdays
+    ?.map((entry) => parseGoogleBirthday(entry.date))
+    .find((parsed): parsed is NonNullable<Person["birthday"]> =>
+      Boolean(parsed),
+    );
   return {
     resourceName: p.resourceName,
     values: {
@@ -80,16 +102,7 @@ export function mapGoogleContact(input: unknown): GoogleContact | null {
       lastName: name?.familyName ?? "",
       emails,
       phoneNumbers,
-      ...(validDate
-        ? {
-            birthday: {
-              ...(d.year ? { year: d.year } : {}),
-              month: d.month,
-              day: d.day,
-              precision: d.year ? ("full" as const) : ("month-day" as const),
-            },
-          }
-        : {}),
+      ...(birthday ? { birthday } : {}),
     },
   };
 }
@@ -132,6 +145,27 @@ export function matchingPeople(contact: GoogleContact, people: Person[]) {
       ),
   );
 }
+export function filterGoogleContacts(contacts: GoogleContact[], query: string) {
+  const normalize = (value?: string) =>
+    (value ?? "")
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+  const needle = normalize(query);
+  if (!needle) return contacts;
+  return contacts.filter((contact) => {
+    const fields = [
+      contact.values.displayName,
+      contact.values.firstName,
+      contact.values.lastName,
+      ...(contact.values.emails ?? []).map((entry) => entry.value),
+      ...(contact.values.phoneNumbers ?? []).map((entry) => entry.value),
+    ];
+    return fields.some((field) => normalize(field).includes(needle));
+  });
+}
+
 export async function contactImportId(
   ownerId: string,
   accountId: string,

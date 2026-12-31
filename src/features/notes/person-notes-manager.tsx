@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { deleteField } from "firebase/firestore";
 import {
   NotebookPen,
   Pencil,
@@ -74,19 +75,24 @@ export function PersonNotesManager({
         return;
       }
 
-      const payload = {
+      const basePayload = {
         personId,
         body: values.body,
         pinned: values.pinned,
-        ...(values.title ? { title: values.title } : {}),
       };
 
       if (editing && editing !== "new") {
-        await personNotesRepository.update(user.uid, editing.id, payload);
+        await personNotesRepository.update(user.uid, editing.id, {
+          ...basePayload,
+          title: values.title ? values.title : deleteField(),
+        });
       } else {
         await personNotesRepository.create(
           user.uid,
-          payload,
+          {
+            ...basePayload,
+            ...(values.title ? { title: values.title } : {}),
+          },
           (requestId.current ??= crypto.randomUUID()),
         );
       }

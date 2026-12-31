@@ -100,7 +100,21 @@
     "noMatches": "No matches",
     "addFirstPerson": "Add your first person",
     "tryAnotherSearch": "Try another search or group.",
-    "firstPersonHint": "Start with a name and add details when they matter."
+    "firstPersonHint": "Start with a name and add details when they matter.",
+    "activeTab": "Active",
+    "archivedTab": "Archived ({count})",
+    "restore": "Restore",
+    "restorePerson": "Restore {name}",
+    "noArchivedPeople": "No archived people",
+    "noArchivedHint": "People you archive will appear here so you can restore them anytime.",
+    "manageGroups": "Manage groups",
+    "hideGroups": "Hide groups",
+    "renameGroup": "Rename group",
+    "deleteGroup": "Delete group",
+    "deleteGroupConfirm": "Delete group {name}? People in this group will be kept.",
+    "groupNameRequired": "Group name is required.",
+    "groupDuplicate": "A group with that name already exists.",
+    "noGroupsYet": "No groups yet. Create one from a person form or below."
   },
   "memoriesPage": {
     "searchPlaceholder": "Search memories",
@@ -190,7 +204,9 @@
     "empty": "Add birthdays, anniversaries, or important dates from a person profile.",
     "personalReminder": "Personal reminder",
     "someone": "Someone",
-    "open": "Open"
+    "open": "Open",
+    "dismiss": "Dismiss",
+    "dismissReminder": "Dismiss reminder {title}"
   },
   "personForm": {
     "firstName": "First name",
@@ -208,7 +224,15 @@
     "signInSave": "Sign in again before saving.",
     "saveError": "Could not save this person.",
     "validationFirstName": "First name is required",
-    "validationEmail": "Use a valid email"
+    "validationEmail": "Use a valid email",
+    "phones": "Phone numbers",
+    "emails": "Emails",
+    "contactLabel": "Label (optional)",
+    "contactLabelPlaceholder": "Mobile, Work, Home...",
+    "addPhone": "Add phone",
+    "removePhone": "Remove phone {count}",
+    "addEmail": "Add email",
+    "removeEmail": "Remove email {count}"
   },
   "settings": {
     "account": "Account",
@@ -291,7 +315,13 @@
     "restorePolicy": "All selected records are restored as new copies with new IDs. Existing records are never overwritten or automatically matched. Select dependencies too. Imports commit in groups of up to 100; earlier groups remain after failure. Retry with the same file and selection to resume safely.",
     "candidate": "Possible match - select to create a separate copy",
     "dependencies": "Select the referenced records or deselect the dependent records before confirming:",
-    "progress": "{count} of {total} records committed or already restored."
+    "progress": "{count} of {total} records committed or already restored.",
+    "filterRecords": "Filter preview records",
+    "selectedOfTotal": "{selected} of {total} selected",
+    "showRecords": "Show records ({count})",
+    "hideRecords": "Hide records",
+    "showMoreRecords": "Show {count} more",
+    "noMatchingRecords": "No records match your filter."
   },
   "personProfile": {
     "loading": "Loading person...",
@@ -310,7 +340,8 @@
     "groups": "Groups",
     "empty": "Nothing here yet.",
     "editTitle": "Edit person",
-    "editDescription": "Update what you keep close about {name}."
+    "editDescription": "Update what you keep close about {name}.",
+    "archivedBanner": "This person is archived and hidden from active lists."
   },
   "interactions": {
     "call": "Call",

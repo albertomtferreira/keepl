@@ -8,6 +8,7 @@ import {
   buildUpcomingDates,
   formatFlexibleDate,
   getNextAnnualOccurrence,
+  getUpcomingDateGroup,
   type UpcomingDateGroup,
 } from "@/lib/dates/flexible-date";
 import type { ImportantDate, Person } from "@/types";
@@ -29,6 +30,7 @@ export function buildUpcomingItems(
   from: Date,
   locale?: Locale,
 ): UpcomingItem[] {
+  const today = startOfDay(from);
   const activeDates = importantDates.filter(
     (date) =>
       !date.deletionPending &&
@@ -40,7 +42,7 @@ export function buildUpcomingItems(
           !person.deletionPending,
       ),
   );
-  const dateItems = buildUpcomingDates(activeDates, people, from).map(
+  const dateItems = buildUpcomingDates(activeDates, people, today).map(
     (date) => ({
       id: date.importantDate.id,
       kind: date.importantDate.kind,
@@ -58,16 +60,13 @@ export function buildUpcomingItems(
       return [];
     }
 
-    const nextOccurrence = getNextAnnualOccurrence(person.birthday, from);
+    const nextOccurrence = getNextAnnualOccurrence(person.birthday, today);
 
     if (!nextOccurrence) {
       return [];
     }
 
-    const daysUntil = differenceInCalendarDays(
-      nextOccurrence,
-      startOfDay(from),
-    );
+    const daysUntil = differenceInCalendarDays(nextOccurrence, today);
 
     return [
       {
@@ -77,7 +76,7 @@ export function buildUpcomingItems(
         dateLabel: formatFlexibleDate(person.birthday, locale),
         person,
         daysUntil,
-        group: getUpcomingGroup(daysUntil),
+        group: getUpcomingDateGroup(nextOccurrence, today),
         nextOccurrence,
       },
     ];
@@ -119,20 +118,4 @@ export function buildDueDateReminders(
       }),
     ),
   );
-}
-
-function getUpcomingGroup(daysUntil: number): UpcomingDateGroup {
-  if (daysUntil === 0) {
-    return "today";
-  }
-
-  if (daysUntil <= 7) {
-    return "this-week";
-  }
-
-  if (daysUntil <= 31) {
-    return "this-month";
-  }
-
-  return "later";
 }

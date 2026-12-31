@@ -156,3 +156,21 @@ test("selected category, offsets and independent times control visibility", () =
     false,
   );
 });
+
+test("birthdays and important dates on the same day receive identical upcoming groups", () => {
+  // Sunday Oct 25, 2026 -> Monday Oct 26, 2026 crosses the calendar week boundary.
+  const from = new Date(2026, 9, 25, 12);
+  const p = person("p1", 10, 26);
+  const date: ImportantDate = {
+    ...base,
+    id: "d1",
+    personId: p.id,
+    kind: "anniversary",
+    title: "Anniversary",
+    repeatsAnnually: true,
+    date: { month: 10, day: 26, precision: "month-day" },
+  };
+  const items = buildUpcomingItems([date], [p], from, "en");
+  assert.equal(items.length, 2);
+  assert.equal(items[0].group, items[1].group);
+});

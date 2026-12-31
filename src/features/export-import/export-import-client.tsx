@@ -1,6 +1,14 @@
 "use client";
 
-import { CheckCircle2, Download, FileJson, Upload } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  FileJson,
+  Search,
+  Upload,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +30,9 @@ import type {
   ImportSelection,
   KeeplExportCollection,
 } from "@/types";
+
+const AUTO_EXPAND_LIMIT = 50;
+const RECORD_PAGE_SIZE = 100;
 
 const collectionLabelKeys = {
   people: "collectionPeople",
@@ -45,24 +56,63 @@ export function ExportImportClient() {
   const [importing, setImporting] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [selection, setSelection] = useState<ImportSelection>({});
+  const [previewQuery, setPreviewQuery] = useState("");
+  const [expandedCollections, setExpandedCollections] = useState<
+    Partial<Record<KeeplExportCollection, boolean>>
+  >({});
+  const [visibleCounts, setVisibleCounts] = useState<
+    Partial<Record<KeeplExportCollection, number>>
+  >({});
   const [status, setStatus] = useState<
     "idle" | "exported" | "preview" | "imported" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const issues = preview ? getImportIssues(preview.exportData, selection) : [];
+  const issues = useMemo(
+    () => (preview ? getImportIssues(preview.exportData, selection) : []),
+    [preview, selection],
+  );
+
+  const duplicateIdSets = useMemo(() => {
+    const sets = {} as Record<KeeplExportCollection, Set<string>>;
+    for (const collection of getExportCollections()) {
+      sets[collection] = new Set<string>();
+    }
+    if (preview) {
+      for (const duplicate of preview.duplicates) {
+        sets[duplicate.collection].add(duplicate.id);
+      }
+    }
+    return sets;
+  }, [preview]);
+
+  const selectedIdSets = useMemo(() => {
+    const sets = {} as Record<KeeplExportCollection, Set<string>>;
+    for (const collection of getExportCollections()) {
+      const ids =
+        selection[collection] ??
+        (preview
+          ? preview.exportData.collections[collection].map(
+              (record) => record.id,
+            )
+          : []);
+      sets[collection] = new Set(ids);
+    }
+    return sets;
+  }, [preview, selection]);
+
   const selectedCount = useMemo(() => {
     if (!preview) {
       return 0;
     }
 
-    return getExportCollections().reduce((count, collection) => {
-      const selectedIds =
-        selection[collection] ??
-        preview.exportData.collections[collection].map((record) => record.id);
-      return count + selectedIds.length;
-    }, 0);
-  }, [preview, selection]);
+    return getExportCollections().reduce(
+      (count, collection) => count + selectedIdSets[collection].size,
+      0,
+    );
+  }, [preview, selectedIdSets]);
+
+  const normalizedFilter = normalizeFilterText(previewQuery);
 
   async function handleExport() {
     if (!user) {
@@ -83,7 +133,7 @@ export function ExportImportClient() {
       anchor.href = url;
       anchor.download = `keepl-export-${new Date().toISOString().slice(0, 10)}.json`;
       anchor.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setStatus("exported");
     } catch {
       setStatus("error");
@@ -105,12 +155,30 @@ export function ExportImportClient() {
     setErrorMessage("");
     setPreview(null);
     setSelection({});
+    setPreviewQuery("");
+    setExpandedCollections({});
+    setVisibleCounts({});
 
     try {
       const parsed = parseKeeplImportJson(await file.text());
       const nextPreview = await previewKeeplImport(user.uid, parsed);
+      const totalRecords = getExportCollections().reduce(
+        (sum, collection) =>
+          sum + nextPreview.exportData.collections[collection].length,
+        0,
+      );
+      const defaultExpanded: Partial<Record<KeeplExportCollection, boolean>> =
+        {};
+      if (totalRecords <= AUTO_EXPAND_LIMIT) {
+        for (const collection of getExportCollections()) {
+          if (nextPreview.exportData.collections[collection].length > 0) {
+            defaultExpanded[collection] = true;
+          }
+        }
+      }
       setPreview(nextPreview);
       setSelection(buildDefaultSelection(nextPreview));
+      setExpandedCollections(defaultExpanded);
       setStatus("preview");
     } catch {
       setStatus("error");
@@ -143,6 +211,9 @@ export function ExportImportClient() {
       setStarted(false);
       setPreview(null);
       setSelection({});
+      setPreviewQuery("");
+      setExpandedCollections({});
+      setVisibleCounts({});
     } catch {
       setStatus("error");
       setErrorMessage(t("exportImportPage", "importError"));
@@ -160,11 +231,7 @@ export function ExportImportClient() {
       return;
     }
 
-    const duplicateIds = new Set(
-      preview.duplicates
-        .filter((duplicate) => duplicate.collection === collection)
-        .map((duplicate) => duplicate.id),
-    );
+    const duplicateIds = duplicateIdSets[collection];
 
     setSelection((current) => ({
       ...current,
@@ -175,6 +242,46 @@ export function ExportImportClient() {
         : [],
     }));
   }
+
+  function toggleExpanded(collection: KeeplExportCollection) {
+    setExpandedCollections((current) => ({
+      ...current,
+      [collection]: !current[collection],
+    }));
+  }
+
+  const nonEmptyCollections = preview
+    ? getExportCollections().filter(
+        (collection) => preview.exportData.collections[collection].length > 0,
+      )
+    : [];
+
+  const filteredByCollection = useMemo(() => {
+    const result = {} as Record<
+      KeeplExportCollection,
+      ImportPreview["exportData"]["collections"][KeeplExportCollection]
+    >;
+    for (const collection of getExportCollections()) {
+      const records = preview ? preview.exportData.collections[collection] : [];
+      result[collection] = normalizedFilter
+        ? records.filter((record) =>
+            normalizeFilterText(
+              `${getRecordLabel(record)} ${record.id}`,
+            ).includes(normalizedFilter),
+          )
+        : records;
+    }
+    return result;
+  }, [normalizedFilter, preview]);
+
+  const totalMatchingFiltered = useMemo(
+    () =>
+      nonEmptyCollections.reduce(
+        (sum, collection) => sum + filteredByCollection[collection].length,
+        0,
+      ),
+    [filteredByCollection, nonEmptyCollections],
+  );
 
   return (
     <div className="space-y-5">
@@ -226,9 +333,11 @@ export function ExportImportClient() {
                 disabled={importing || previewing || started}
                 accept="application/json,.json"
                 className="sr-only"
-                onChange={(event) =>
-                  handleFileChange(event.target.files?.[0] ?? null)
-                }
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+                  event.target.value = "";
+                  void handleFileChange(file);
+                }}
               />
             </label>
           </div>
@@ -248,11 +357,8 @@ export function ExportImportClient() {
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {getExportCollections().map((collection) => {
               const records = preview.exportData.collections[collection];
-              const selectedIds =
-                selection[collection] ?? records.map((record) => record.id);
-              const duplicateCount = preview.duplicates.filter(
-                (duplicate) => duplicate.collection === collection,
-              ).length;
+              const selectedInCollection = selectedIdSets[collection].size;
+              const duplicateCount = duplicateIdSets[collection].size;
 
               return (
                 <label
@@ -274,7 +380,7 @@ export function ExportImportClient() {
                   </span>
                   <input
                     type="checkbox"
-                    checked={selectedIds.length > 0}
+                    checked={selectedInCollection > 0}
                     disabled={records.length === 0 || importing || started}
                     onChange={(event) =>
                       toggleCollection(collection, event.target.checked)
@@ -287,49 +393,158 @@ export function ExportImportClient() {
           <p className="mt-4 text-sm">
             {t("exportImportPage", "restorePolicy")}
           </p>
-          <div className="mt-3 space-y-2">
-            {getExportCollections().flatMap((collection) =>
-              preview.exportData.collections[collection].map((record) => (
-                <label
-                  key={`${collection}/${record.id}`}
-                  className="flex gap-2 text-sm"
-                >
-                  <input
-                    type="checkbox"
-                    disabled={importing || previewing || started}
-                    checked={
-                      selection[collection]?.includes(record.id) ?? false
+
+          {nonEmptyCollections.length > 0 ? (
+            <div className="mt-4 space-y-3">
+              <label className="relative block">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <input
+                  value={previewQuery}
+                  onChange={(event) => setPreviewQuery(event.target.value)}
+                  aria-label={t("exportImportPage", "filterRecords")}
+                  placeholder={t("exportImportPage", "filterRecords")}
+                  className="h-10 w-full rounded-lg border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
+                />
+              </label>
+
+              {normalizedFilter && totalMatchingFiltered === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("exportImportPage", "noMatchingRecords")}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {nonEmptyCollections.map((collection) => {
+                    const allRecords =
+                      preview.exportData.collections[collection];
+                    const matchingRecords = filteredByCollection[collection];
+                    if (normalizedFilter && matchingRecords.length === 0) {
+                      return null;
                     }
-                    onChange={(event) =>
-                      setSelection((current) => ({
-                        ...current,
-                        [collection]: event.target.checked
-                          ? [...(current[collection] ?? []), record.id]
-                          : (current[collection] ?? []).filter(
-                              (id) => id !== record.id,
-                            ),
-                      }))
-                    }
-                  />
-                  <span>
-                    {t("exportImportPage", collectionLabelKeys[collection])}:{" "}
-                    {String(
-                      record.displayName ??
-                        record.name ??
-                        record.title ??
-                        record.id,
-                    )}{" "}
-                    ({record.id})
-                    {preview.duplicates.some(
-                      (d) => d.collection === collection && d.id === record.id,
-                    )
-                      ? ` - ${t("exportImportPage", "candidate")}`
-                      : ""}
-                  </span>
-                </label>
-              )),
-            )}
-          </div>
+
+                    const isExpanded = Boolean(
+                      normalizedFilter || expandedCollections[collection],
+                    );
+                    const limit = visibleCounts[collection] ?? RECORD_PAGE_SIZE;
+                    const visibleRecords = isExpanded
+                      ? matchingRecords.slice(0, limit)
+                      : [];
+                    const remaining =
+                      matchingRecords.length - visibleRecords.length;
+                    const selectedSet = selectedIdSets[collection];
+                    const duplicateSet = duplicateIdSets[collection];
+
+                    return (
+                      <div key={collection} className="rounded-lg border">
+                        <button
+                          type="button"
+                          aria-expanded={isExpanded}
+                          onClick={() => toggleExpanded(collection)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-muted/50"
+                        >
+                          <span className="flex items-center gap-2">
+                            {isExpanded ? (
+                              <ChevronDown
+                                className="size-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <ChevronRight
+                                className="size-4 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>
+                              {t(
+                                "exportImportPage",
+                                collectionLabelKeys[collection],
+                              )}
+                            </span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                              (
+                              {t("exportImportPage", "selectedOfTotal", {
+                                selected: selectedSet.size,
+                                total: allRecords.length,
+                              })}
+                              )
+                            </span>
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {isExpanded
+                              ? t("exportImportPage", "hideRecords")
+                              : t("exportImportPage", "showRecords", {
+                                  count: matchingRecords.length,
+                                })}
+                          </span>
+                        </button>
+
+                        {isExpanded ? (
+                          <div className="space-y-2 border-t px-3 py-2.5">
+                            {visibleRecords.map((record) => (
+                              <label
+                                key={`${collection}/${record.id}`}
+                                className="flex gap-2 text-sm"
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={importing || previewing || started}
+                                  checked={selectedSet.has(record.id)}
+                                  onChange={(event) =>
+                                    setSelection((current) => ({
+                                      ...current,
+                                      [collection]: event.target.checked
+                                        ? [
+                                            ...(current[collection] ?? []),
+                                            record.id,
+                                          ]
+                                        : (current[collection] ?? []).filter(
+                                            (id) => id !== record.id,
+                                          ),
+                                    }))
+                                  }
+                                />
+                                <span>
+                                  {t(
+                                    "exportImportPage",
+                                    collectionLabelKeys[collection],
+                                  )}
+                                  : {getRecordLabel(record)} ({record.id})
+                                  {duplicateSet.has(record.id)
+                                    ? ` - ${t("exportImportPage", "candidate")}`
+                                    : ""}
+                                </span>
+                              </label>
+                            ))}
+
+                            {remaining > 0 ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  setVisibleCounts((current) => ({
+                                    ...current,
+                                    [collection]: limit + RECORD_PAGE_SIZE,
+                                  }))
+                                }
+                              >
+                                {t("exportImportPage", "showMoreRecords", {
+                                  count: Math.min(remaining, RECORD_PAGE_SIZE),
+                                })}
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : null}
+
           {issues.length > 0 ? (
             <div role="alert" className="mt-4 text-sm text-amber-800">
               <p>{t("exportImportPage", "dependencies")}</p>
@@ -380,6 +595,20 @@ export function ExportImportClient() {
       ) : null}
     </div>
   );
+}
+
+function getRecordLabel(record: Record<string, unknown>): string {
+  return String(
+    record.displayName ?? record.name ?? record.title ?? record.id ?? "",
+  );
+}
+
+function normalizeFilterText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 }
 
 function buildDefaultSelection(preview: ImportPreview): ImportSelection {

@@ -2,6 +2,7 @@
 
 import {
   Archive,
+  ArchiveRestore,
   ArrowLeft,
   CalendarHeart,
   Edit,
@@ -151,6 +152,17 @@ export function PersonProfileClient({ personId }: { personId: string }) {
     });
   }
 
+  async function unarchivePerson() {
+    await mutation.run(async () => {
+      if (!user || !person) {
+        return;
+      }
+
+      await peopleRepository.unarchive(user.uid, person.id);
+      setPerson({ ...person, archivedAt: null });
+    });
+  }
+
   if (loading || loadedKey !== `${user?.uid}/${personId}`)
     return <LoadState loading />;
   if (loadFailure !== null)
@@ -160,13 +172,6 @@ export function PersonProfileClient({ personId }: { personId: string }) {
         retry={() => setAttempt((value) => value + 1)}
       />
     );
-  if (loading) {
-    return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
-        {t("personProfile", "loading")}
-      </div>
-    );
-  }
 
   if (!person) {
     return (
@@ -223,10 +228,17 @@ export function PersonProfileClient({ personId }: { personId: string }) {
                 {t("common", "edit")}
               </Link>
             </Button>
-            <Button type="button" variant="outline" onClick={archivePerson}>
-              <Archive className="size-4" aria-hidden="true" />
-              {t("peoplePage", "archive")}
-            </Button>
+            {person.archivedAt ? (
+              <Button type="button" variant="outline" onClick={unarchivePerson}>
+                <ArchiveRestore className="size-4" aria-hidden="true" />
+                {t("peoplePage", "restore")}
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" onClick={archivePerson}>
+                <Archive className="size-4" aria-hidden="true" />
+                {t("peoplePage", "archive")}
+              </Button>
+            )}
             <Button
               type="button"
               variant="destructive"
@@ -239,9 +251,18 @@ export function PersonProfileClient({ personId }: { personId: string }) {
         </div>
       </section>
 
-      <p className="text-sm text-muted-foreground">
-        {t("lifecycle", "archivePolicy")}
-      </p>
+      {person.archivedAt ? (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {t("personProfile", "archivedBanner")}
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t("lifecycle", "archivePolicy")}
+        </p>
+      )}
       {person.deletionPending ? (
         <p role="alert">{t("lifecycle", "pending")}</p>
       ) : null}
@@ -259,8 +280,22 @@ export function PersonProfileClient({ personId }: { personId: string }) {
           actionHref={`/people/${person.id}/edit`}
           actionLabel={t("common", "edit")}
         >
-          <Detail icon={Phone} value={person.phoneNumbers?.[0]?.value} />
-          <Detail icon={Mail} value={person.emails?.[0]?.value} />
+          {(person.phoneNumbers ?? []).map((phone, index) => (
+            <Detail
+              key={`phone-${index}-${phone.value}`}
+              icon={Phone}
+              label={phone.label}
+              value={phone.value}
+            />
+          ))}
+          {(person.emails ?? []).map((email, index) => (
+            <Detail
+              key={`email-${index}-${email.value}`}
+              icon={Mail}
+              label={email.label}
+              value={email.value}
+            />
+          ))}
           <Detail
             icon={CalendarHeart}
             label={t("personProfile", "birthday")}

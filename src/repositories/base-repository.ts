@@ -11,6 +11,7 @@ import {
   where,
   documentId,
   startAfter,
+  type FieldValue,
   type Firestore,
   type OrderByDirection,
   type QueryConstraint,
@@ -48,9 +49,16 @@ export type CreateInput<T extends UserOwnedEntity> = Omit<
   "createdAt" | "updatedAt" | "ownerId"
 >;
 
-export type UpdateInput<T extends UserOwnedEntity> = Partial<
-  Omit<FirestoreEntityData<T>, "createdAt" | "updatedAt" | "ownerId">
->;
+export type UpdateInput<T extends UserOwnedEntity> = {
+  [
+    K in keyof Omit<
+      FirestoreEntityData<T>,
+      "createdAt" | "updatedAt" | "ownerId"
+    >
+  ]?:
+    | Omit<FirestoreEntityData<T>, "createdAt" | "updatedAt" | "ownerId">[K]
+    | FieldValue;
+};
 
 export class OwnedFirestoreRepository<T extends UserOwnedEntity> {
   private readonly converter = createFirestoreConverter<T>();
@@ -232,14 +240,16 @@ export class OwnedFirestoreRepository<T extends UserOwnedEntity> {
 
   async delete(ownerId: string, id: string) {
     if (
-      ["people", "importantDates", "memories"].includes(this.collectionName)
+      ["people", "groups", "importantDates", "memories"].includes(
+        this.collectionName,
+      )
     ) {
       const { previewLifecycle, confirmLifecycle } =
         await import("@/services/lifecycle");
       await confirmLifecycle(
         await previewLifecycle(ownerId, {
           collection: this.collectionName as
-            "people" | "importantDates" | "memories",
+            "people" | "groups" | "importantDates" | "memories",
           id,
         }),
       );

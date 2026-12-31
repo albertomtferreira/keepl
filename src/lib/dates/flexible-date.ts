@@ -1,5 +1,4 @@
 import {
-  addYears,
   differenceInCalendarDays,
   endOfMonth,
   endOfWeek,
@@ -96,6 +95,11 @@ export function formatFlexibleDate(
     : formatMonthDay(occurrence, locale);
 }
 
+function createAnnualDate(year: number, month: number, day: number) {
+  const lastDay = new Date(year, month, 0).getDate();
+  return new Date(year, month - 1, Math.min(day, lastDay));
+}
+
 export function getNextAnnualOccurrence(date: FlexibleDate, from = new Date()) {
   if (!date.month || !date.day) {
     return null;
@@ -106,10 +110,10 @@ export function getNextAnnualOccurrence(date: FlexibleDate, from = new Date()) {
     date.year && date.year > today.getFullYear()
       ? date.year
       : today.getFullYear();
-  let occurrence = new Date(baseYear, date.month - 1, date.day);
+  let occurrence = createAnnualDate(baseYear, date.month, date.day);
 
   if (isBefore(occurrence, today)) {
-    occurrence = addYears(occurrence, 1);
+    occurrence = createAnnualDate(baseYear + 1, date.month, date.day);
   }
 
   return startOfDay(occurrence);
@@ -170,16 +174,20 @@ export function formatRelativeDateLabelEnglish(daysUntil: number) {
   return `In ${daysUntil} days`;
 }
 
-function getOneTimeOccurrence(date: FlexibleDate, from: Date) {
+export function getOneTimeOccurrence(date: FlexibleDate, from = new Date()) {
+  const today = startOfDay(from);
   if (!date.year || !date.month || !date.day) {
-    return getNextAnnualOccurrence(date, from);
+    return getNextAnnualOccurrence(date, today);
   }
 
   const occurrence = startOfDay(new Date(date.year, date.month - 1, date.day));
-  return isBefore(occurrence, from) ? null : occurrence;
+  return isBefore(occurrence, today) ? null : occurrence;
 }
 
-function getUpcomingDateGroup(date: Date, from: Date): UpcomingDateGroup {
+export function getUpcomingDateGroup(
+  date: Date,
+  from: Date,
+): UpcomingDateGroup {
   const daysUntil = differenceInCalendarDays(date, from);
 
   if (daysUntil === 0) {

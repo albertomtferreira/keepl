@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { buildUpcomingItems } from "@/features/important-dates/upcoming-items";
 import { DateReminders } from "@/features/important-dates/date-reminders";
+import { selectStaleInteractions } from "@/features/home/home-helpers";
 import { useLocalDay } from "@/lib/dates/use-local-day";
 import { formatLastInteraction } from "@/features/interactions/interaction-format";
 import { MemoryCard } from "@/features/memories/memory-card";
@@ -68,7 +69,7 @@ export function HomeClient() {
           peopleResult,
         ] = await settleReads([
           importantDatesRepository.listForOwner(ownerId),
-          interactionsRepository.listRecent(ownerId, 20),
+          interactionsRepository.list(ownerId),
           memoriesRepository.listRecent(ownerId, 3),
           personNotesRepository.list(ownerId),
           peopleRepository.listActive(ownerId),
@@ -101,31 +102,31 @@ export function HomeClient() {
     () => new Map(people.map((person) => [person.id, person])),
     [people],
   );
-  const pinnedNotes = useMemo(() => {
+  const allPinnedNotes = useMemo(() => {
     return notes
       .filter((note) => note.pinned)
       .sort(
         (first, second) =>
           second.updatedAt.toMillis() - first.updatedAt.toMillis(),
-      )
-      .slice(0, 3);
+      );
   }, [notes]);
-  const olderInteractions = useMemo(() => {
-    return interactions
-      .filter(
-        (interaction) =>
-          interaction.occurredAt.toMillis() < olderThanRecentCutoff,
-      )
-      .slice(0, 3);
-  }, [interactions, olderThanRecentCutoff]);
+  const pinnedNotes = useMemo(
+    () => allPinnedNotes.slice(0, 3),
+    [allPinnedNotes],
+  );
+  const olderInteractions = useMemo(
+    () =>
+      selectStaleInteractions(interactions, people, olderThanRecentCutoff, 3),
+    [interactions, people, olderThanRecentCutoff],
+  );
   const upcomingItems = useMemo(
     () => buildUpcomingItems(importantDates, people, today, locale),
     [importantDates, people, today, locale],
   );
-  const notesSummary = pinnedNotes.length
-    ? pinnedNotes.length === 1
+  const notesSummary = allPinnedNotes.length
+    ? allPinnedNotes.length === 1
       ? t("home", "onePinnedNote")
-      : t("home", "pinnedNotes", { count: pinnedNotes.length })
+      : t("home", "pinnedNotes", { count: allPinnedNotes.length })
     : notes.length
       ? notes.length === 1
         ? t("home", "oneNoteSaved")

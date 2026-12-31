@@ -22,12 +22,27 @@ export type LocalSearchInput = {
   groups: Group[];
 };
 
-type Candidate = SearchResult & {
-  haystack: SearchField[];
-  boost: number;
+type NormalizedField = {
+  name: string;
+  value: string;
+  weight: number;
 };
 
-type SearchField = {
+type IndexedCandidate = {
+  id: string;
+  type: SearchResult["type"];
+  title: string;
+  subtitle?: string;
+  href: string;
+  boost: number;
+  haystack: NormalizedField[];
+};
+
+export type LocalSearchIndex = {
+  byType: Record<SearchResult["type"], IndexedCandidate[]>;
+};
+
+type RawSearchField = {
   name: string;
   value?: string;
   weight: number;
@@ -43,11 +58,54 @@ const scopeToResultTypes: Record<SearchScope, SearchResult["type"][]> = {
   groups: ["group"],
 };
 
-export function searchLocalRecords(
+export function buildLocalSearchIndex(
   input: LocalSearchInput,
+  t: Translator = createTranslator("en"),
+): LocalSearchIndex {
+  const now = new Date();
+  const peopleById = new Map(input.people.map((person) => [person.id, person]));
+  const groupNamesById = new Map(
+    input.groups.map((group) => [group.id, group.name]),
+  );
+  const membersByGroupId = new Map<string, string[]>();
+
+  for (const person of input.people) {
+    for (const groupId of person.groupIds ?? []) {
+      const members = membersByGroupId.get(groupId);
+      if (members) {
+        members.push(person.displayName);
+      } else {
+        membersByGroupId.set(groupId, [person.displayName]);
+      }
+    }
+  }
+
+  return {
+    byType: {
+      person: input.people
+        .filter((person) => !person.archivedAt)
+        .map((person) => personCandidate(person, groupNamesById, t)),
+      note: input.notes.map((note) => noteCandidate(note, peopleById, t)),
+      memory: input.memories.map((memory) =>
+        memoryCandidate(memory, peopleById, now),
+      ),
+      date: input.importantDates.map((date) =>
+        dateCandidate(date, peopleById, t, now),
+      ),
+      interaction: input.interactions.map((interaction) =>
+        interactionCandidate(interaction, peopleById, t),
+      ),
+      group: input.groups.map((group) =>
+        groupCandidate(group, membersByGroupId, t),
+      ),
+    },
+  };
+}
+
+export function queryLocalSearchIndex(
+  index: LocalSearchIndex,
   query: string,
   scope: SearchScope = "all",
-  t: Translator = createTranslator("en"),
 ): SearchResult[] {
   const terms = tokenize(query);
 
@@ -55,51 +113,62 @@ export function searchLocalRecords(
     return [];
   }
 
-  const peopleById = new Map(input.people.map((person) => [person.id, person]));
-  const groupsById = new Map(input.groups.map((group) => [group.id, group]));
-  const groupNamesById = new Map(
-    input.groups.map((group) => [group.id, group.name]),
-  );
-  const allowedTypes = new Set(scopeToResultTypes[scope]);
+  const results: SearchResult[] = [];
 
-  return buildCandidates(input, peopleById, groupsById, groupNamesById, t)
-    .filter((candidate) => allowedTypes.has(candidate.type))
-    .map((candidate) => scoreCandidate(candidate, terms))
-    .filter((result): result is SearchResult => Boolean(result))
-    .sort(
-      (first, second) =>
-        second.score - first.score || first.title.localeCompare(second.title),
-    );
+  for (const type of scopeToResultTypes[scope]) {
+    for (const candidate of index.byType[type]) {
+      const result = scoreCandidate(candidate, terms);
+      if (result) {
+        results.push(result);
+      }
+    }
+  }
+
+  return results.sort(
+    (first, second) =>
+      second.score - first.score || first.title.localeCompare(second.title),
+  );
 }
 
-function buildCandidates(
+export function searchLocalRecords(
   input: LocalSearchInput,
-  peopleById: Map<string, Person>,
-  groupsById: Map<string, Group>,
-  groupNamesById: Map<string, string>,
-  t: Translator,
-): Candidate[] {
-  return [
-    ...input.people
-      .filter((person) => !person.archivedAt)
-      .map((person) => personCandidate(person, groupNamesById, t)),
-    ...input.notes.map((note) => noteCandidate(note, peopleById, t)),
-    ...input.memories.map((memory) => memoryCandidate(memory, peopleById)),
-    ...input.importantDates.map((date) => dateCandidate(date, peopleById, t)),
-    ...input.interactions.map((interaction) =>
-      interactionCandidate(interaction, peopleById, t),
-    ),
-    ...input.groups.map((group) =>
-      groupCandidate(group, input.people, groupsById, t),
-    ),
-  ];
+  query: string,
+  scope: SearchScope = "all",
+  t: Translator = createTranslator("en"),
+): SearchResult[] {
+  if (!tokenize(query).length) {
+    return [];
+  }
+
+  return queryLocalSearchIndex(buildLocalSearchIndex(input, t), query, scope);
+}
+
+function buildHaystack(fields: RawSearchField[]): NormalizedField[] {
+  const haystack: NormalizedField[] = [];
+  const seen = new Set<string>();
+
+  for (const field of fields) {
+    const value = normalize(field.value);
+    if (!value) {
+      continue;
+    }
+
+    const dedupeKey = `${field.name}:${value}`;
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+    seen.add(dedupeKey);
+    haystack.push({ name: field.name, value, weight: field.weight });
+  }
+
+  return haystack;
 }
 
 function personCandidate(
   person: Person,
   groupNamesById: Map<string, string>,
   t: Translator,
-): Candidate {
+): IndexedCandidate {
   return {
     id: person.id,
     type: "person",
@@ -115,10 +184,8 @@ function personCandidate(
       .filter(Boolean)
       .join(" · "),
     href: `/people/${person.id}`,
-    score: 0,
     boost: 25,
-    matchedFields: [],
-    haystack: [
+    haystack: buildHaystack([
       { name: "name", value: person.displayName, weight: 32 },
       { name: "first name", value: person.firstName, weight: 24 },
       { name: "last name", value: person.lastName, weight: 24 },
@@ -150,7 +217,7 @@ function personCandidate(
           .join(" "),
         weight: 8,
       },
-    ],
+    ]),
   };
 }
 
@@ -158,7 +225,7 @@ function noteCandidate(
   note: PersonNote,
   peopleById: Map<string, Person>,
   t: Translator,
-): Candidate {
+): IndexedCandidate {
   const person = peopleById.get(note.personId);
 
   return {
@@ -172,27 +239,26 @@ function noteCandidate(
       ? t("searchResults", "noteAbout", { name: person.displayName })
       : t("searchResults", "note"),
     href: `/people/${note.personId}`,
-    score: 0,
     boost: note.pinned ? 18 : 4,
-    matchedFields: [],
-    haystack: [
+    haystack: buildHaystack([
       { name: "title", value: note.title, weight: 22 },
       { name: "body", value: note.body, weight: 14 },
       { name: "person", value: person?.displayName, weight: 12 },
-    ],
+    ]),
   };
 }
 
 function memoryCandidate(
   memory: Memory,
   peopleById: Map<string, Person>,
-): Candidate {
+  now: Date,
+): IndexedCandidate {
   const people = memory.peopleIds
     .map((id) => peopleById.get(id)?.displayName)
     .filter(Boolean);
   const ageDays = Math.max(
     0,
-    differenceInCalendarDays(new Date(), memory.startDate.toDate()),
+    differenceInCalendarDays(now, memory.startDate.toDate()),
   );
   const recentBoost = Math.max(0, 18 - Math.floor(ageDays / 14));
 
@@ -202,16 +268,14 @@ function memoryCandidate(
     title: memory.title,
     subtitle: [people.join(", "), memory.location].filter(Boolean).join(" · "),
     href: `/memories/${memory.id}`,
-    score: 0,
     boost: recentBoost,
-    matchedFields: [],
-    haystack: [
+    haystack: buildHaystack([
       { name: "title", value: memory.title, weight: 24 },
       { name: "description", value: memory.description, weight: 12 },
       { name: "location", value: memory.location, weight: 10 },
       { name: "tag", value: memory.tags?.join(" "), weight: 10 },
       { name: "person", value: people.join(" "), weight: 12 },
-    ],
+    ]),
   };
 }
 
@@ -219,13 +283,14 @@ function dateCandidate(
   date: ImportantDate,
   peopleById: Map<string, Person>,
   t: Translator,
-): Candidate {
+  now: Date,
+): IndexedCandidate {
   const person = peopleById.get(date.personId);
   const nextOccurrence = date.repeatsAnnually
-    ? getNextAnnualOccurrence(date.date)
+    ? getNextAnnualOccurrence(date.date, now)
     : null;
   const daysUntil = nextOccurrence
-    ? differenceInCalendarDays(nextOccurrence, new Date())
+    ? differenceInCalendarDays(nextOccurrence, now)
     : null;
   const upcomingBoost =
     daysUntil !== null && daysUntil >= 0 && daysUntil <= 30
@@ -240,15 +305,14 @@ function dateCandidate(
       ? t("searchResults", "dateFor", { name: person.displayName })
       : t("searchResults", "importantDate"),
     href: `/people/${date.personId}`,
-    score: 0,
     boost: upcomingBoost,
-    matchedFields: [],
-    haystack: [
+    haystack: buildHaystack([
       { name: "title", value: date.title, weight: 22 },
       { name: "kind", value: date.kind, weight: 12 },
+      { name: "kind", value: t("importantDates", date.kind), weight: 12 },
       { name: "notes", value: date.notes, weight: 10 },
       { name: "person", value: person?.displayName, weight: 12 },
-    ],
+    ]),
   };
 }
 
@@ -256,39 +320,35 @@ function interactionCandidate(
   interaction: Interaction,
   peopleById: Map<string, Person>,
   t: Translator,
-): Candidate {
+): IndexedCandidate {
   const person = peopleById.get(interaction.personId);
+  const localizedKind = t("interactions", interaction.kind);
 
   return {
     id: interaction.id,
     type: "interaction",
-    title: interaction.summary || t("interactions", interaction.kind),
+    title: interaction.summary || localizedKind,
     subtitle: person
       ? t("searchResults", "interactionWith", { name: person.displayName })
       : t("searchResults", "interaction"),
     href: `/people/${interaction.personId}`,
-    score: 0,
     boost: 2,
-    matchedFields: [],
-    haystack: [
+    haystack: buildHaystack([
       { name: "summary", value: interaction.summary, weight: 18 },
       { name: "notes", value: interaction.notes, weight: 12 },
       { name: "kind", value: interaction.kind, weight: 10 },
+      { name: "kind", value: localizedKind, weight: 10 },
       { name: "person", value: person?.displayName, weight: 12 },
-    ],
+    ]),
   };
 }
 
 function groupCandidate(
   group: Group,
-  people: Person[],
-  groupsById: Map<string, Group>,
+  membersByGroupId: Map<string, string[]>,
   t: Translator,
-): Candidate {
-  const memberNames = people
-    .filter((person) => person.groupIds?.includes(group.id))
-    .map((person) => person.displayName)
-    .join(" ");
+): IndexedCandidate {
+  const memberNames = (membersByGroupId.get(group.id) ?? []).join(" ");
 
   return {
     id: group.id,
@@ -296,19 +356,17 @@ function groupCandidate(
     title: group.name,
     subtitle: group.description || t("searchResults", "group"),
     href: `/people?group=${group.id}`,
-    score: 0,
     boost: 8,
-    matchedFields: [],
-    haystack: [
-      { name: "name", value: groupsById.get(group.id)?.name, weight: 24 },
+    haystack: buildHaystack([
+      { name: "name", value: group.name, weight: 24 },
       { name: "description", value: group.description, weight: 10 },
       { name: "member", value: memberNames, weight: 10 },
-    ],
+    ]),
   };
 }
 
 function scoreCandidate(
-  candidate: Candidate,
+  candidate: IndexedCandidate,
   terms: string[],
 ): SearchResult | null {
   const matchedFields = new Set<string>();
@@ -318,13 +376,7 @@ function scoreCandidate(
     let termMatched = false;
 
     for (const field of candidate.haystack) {
-      const normalizedValue = normalize(field.value);
-
-      if (!normalizedValue) {
-        continue;
-      }
-
-      const fieldScore = scoreField(normalizedValue, term, field.weight);
+      const fieldScore = scoreField(field.value, term, field.weight);
 
       if (fieldScore > 0) {
         termMatched = true;

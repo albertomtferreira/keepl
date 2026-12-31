@@ -29,13 +29,20 @@ export function validSessionId(value: string) {
   return /^[A-Za-z0-9_-]{1,512}$/.test(value);
 }
 
+const UPSTREAM_TIMEOUT_MS = 30_000;
+const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+const ALLOWED_MEDIA_HOSTS = [
+  /^lh[0-9]+\.googleusercontent\.com$/,
+  /^video-downloads\.googleusercontent\.com$/,
+];
+
 export function isAllowedGooglePhotosMediaUrl(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 8192) return false;
   try {
     const url = new URL(value);
     return (
       url.protocol === "https:" &&
-      url.hostname.endsWith(".googleusercontent.com") &&
+      ALLOWED_MEDIA_HOSTS.some((pattern) => pattern.test(url.hostname)) &&
       !url.username &&
       !url.password &&
       !url.port &&
@@ -47,6 +54,26 @@ export function isAllowedGooglePhotosMediaUrl(value: unknown): value is string {
   }
 }
 
+function limitStreamSize(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+) {
+  if (!body) return null;
+  let total = 0;
+  return body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        total += chunk.byteLength;
+        if (total > maxBytes) {
+          controller.error(new Error("media-too-large"));
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+    }),
+  );
+}
+
 export async function proxyPhotos(
   request: Request,
   url: string | URL,
@@ -56,14 +83,18 @@ export async function proxyPhotos(
   const token = bearer(request);
   if (!token) return proxyError(401);
   try {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${token}`,
+    };
+    if (!media) {
+      headers["Content-Type"] = "application/json";
+    }
     const response = await fetch(url, {
       ...init,
       cache: "no-store",
       redirect: "error",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      headers,
     });
     if (!response.ok)
       return proxyError(
@@ -74,7 +105,11 @@ export async function proxyPhotos(
     if (media) {
       const type = response.headers.get("content-type") ?? "";
       if (!/^(image|video)\//.test(type)) return proxyError(502);
-      return new Response(response.body, {
+      const declaredLength = Number(response.headers.get("content-length"));
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_MEDIA_BYTES) {
+        return proxyError(413);
+      }
+      return new Response(limitStreamSize(response.body, MAX_MEDIA_BYTES), {
         headers: {
           "Cache-Control": "no-store",
           "Content-Type": type,

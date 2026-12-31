@@ -1,12 +1,14 @@
 "use client";
 
-import { Bell, CalendarDays } from "lucide-react";
+import { differenceInCalendarDays, startOfDay } from "date-fns";
+import { Bell, CalendarDays, Check } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LoadState } from "@/components/ui/load-state";
 import { ReadFailure, settleReads } from "@/lib/async/settle";
+import { MutationError, useMutation } from "@/lib/async/use-mutation";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { buildUpcomingItems } from "@/features/important-dates/upcoming-items";
@@ -33,6 +35,7 @@ const groups: {
 
 export function UpcomingClient() {
   const { user } = useAuth();
+  const mutation = useMutation();
   const [attempt, setAttempt] = useState(0);
   const [loadFailure, setLoadFailure] = useState<boolean | null>(null);
   const [loadedKey, setLoadedKey] = useState("");
@@ -86,6 +89,21 @@ export function UpcomingClient() {
     [importantDates, people, today, locale],
   );
 
+  async function dismissReminder(reminder: Reminder) {
+    await mutation.run(async () => {
+      if (!user) {
+        return;
+      }
+
+      await remindersRepository.update(user.uid, reminder.id, {
+        status: "dismissed",
+      });
+      setReminders((current) =>
+        current.filter((item) => item.id !== reminder.id),
+      );
+    });
+  }
+
   if (loading || loadedKey !== (user?.uid ?? "")) return <LoadState loading />;
   if (loadFailure !== null)
     return (
@@ -94,13 +112,6 @@ export function UpcomingClient() {
         retry={() => setAttempt((value) => value + 1)}
       />
     );
-  if (loading) {
-    return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
-        {t("upcomingPage", "loading")}
-      </div>
-    );
-  }
 
   if (!upcoming.length && !reminders.length) {
     return (
@@ -117,7 +128,7 @@ export function UpcomingClient() {
   }
 
   return (
-    <div className="space-y-5">
+    <fieldset disabled={mutation.pending} className="min-w-0 space-y-5">
       <DateReminders items={upcoming} />
       {reminders.length ? (
         <section className="space-y-3">
@@ -129,12 +140,9 @@ export function UpcomingClient() {
               const person = reminder.personId
                 ? people.find((item) => item.id === reminder.personId)
                 : undefined;
-              const daysUntil = Math.max(
-                0,
-                Math.ceil(
-                  (reminder.remindAt.toDate().getTime() - today.getTime()) /
-                    86400000,
-                ),
+              const daysUntil = differenceInCalendarDays(
+                startOfDay(reminder.remindAt.toDate()),
+                today,
               );
 
               return (
@@ -156,8 +164,10 @@ export function UpcomingClient() {
                           t("upcomingPage", "personalReminder")}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm font-medium">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`text-sm font-medium ${daysUntil < 0 ? "text-amber-800" : ""}`}
+                      >
                         {formatRelativeDateLabel(daysUntil, locale)}
                       </span>
                       {person ? (
@@ -167,12 +177,25 @@ export function UpcomingClient() {
                           </Link>
                         </Button>
                       ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={t("upcomingPage", "dismissReminder", {
+                          title: reminder.title,
+                        })}
+                        onClick={() => dismissReminder(reminder)}
+                      >
+                        <Check className="size-4" aria-hidden="true" />
+                        {t("upcomingPage", "dismiss")}
+                      </Button>
                     </div>
                   </div>
                 </div>
               );
             })}
           </div>
+          <MutationError failed={mutation.failed} />
         </section>
       ) : null}
       {groups.map((group) => {
@@ -220,6 +243,6 @@ export function UpcomingClient() {
           </section>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

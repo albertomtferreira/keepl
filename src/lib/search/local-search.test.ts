@@ -3,8 +3,21 @@ import assert from "node:assert/strict";
 
 import { Timestamp } from "firebase/firestore";
 
-import { searchLocalRecords, type LocalSearchInput } from "@/lib/search/local-search";
-import type { Group, ImportantDate, Interaction, Memory, Person, PersonNote } from "@/types";
+import { createTranslator } from "@/lib/i18n/translate";
+import {
+  buildLocalSearchIndex,
+  queryLocalSearchIndex,
+  searchLocalRecords,
+  type LocalSearchInput,
+} from "@/lib/search/local-search";
+import type {
+  Group,
+  ImportantDate,
+  Interaction,
+  Memory,
+  Person,
+  PersonNote,
+} from "@/types";
 
 const now = Timestamp.fromDate(new Date("2026-08-08T12:00:00Z"));
 
@@ -17,8 +30,15 @@ describe("searchLocalRecords", () => {
     const input = makeInput();
 
     assert.equal(searchLocalRecords(input, "rico")[0]?.id, "person-1");
-    assert.equal(searchLocalRecords(input, "ricardo@example.com")[0]?.id, "person-1");
-    assert.ok(searchLocalRecords(input, "running").some((result) => result.id === "person-1"));
+    assert.equal(
+      searchLocalRecords(input, "ricardo@example.com")[0]?.id,
+      "person-1",
+    );
+    assert.ok(
+      searchLocalRecords(input, "running").some(
+        (result) => result.id === "person-1",
+      ),
+    );
   });
 
   it("matches notes, memories, dates, interactions, and groups", () => {
@@ -28,7 +48,10 @@ describe("searchLocalRecords", () => {
     assert.equal(searchLocalRecords(input, "lisbon")[0]?.type, "memory");
     assert.equal(searchLocalRecords(input, "anniversary")[0]?.type, "date");
     assert.equal(searchLocalRecords(input, "coffee")[0]?.type, "interaction");
-    assert.equal(searchLocalRecords(input, "friends", "groups")[0]?.type, "group");
+    assert.equal(
+      searchLocalRecords(input, "friends", "groups")[0]?.type,
+      "group",
+    );
   });
 
   it("honors result scopes", () => {
@@ -51,7 +74,11 @@ describe("searchLocalRecords", () => {
   it("boosts pinned notes above otherwise similar unpinned notes", () => {
     const input = makeInput({
       notes: [
-        makeNote({ id: "unpinned", body: "Loves handmade pasta", pinned: false }),
+        makeNote({
+          id: "unpinned",
+          body: "Loves handmade pasta",
+          pinned: false,
+        }),
         makeNote({ id: "pinned", body: "Loves handmade pasta", pinned: true }),
       ],
     });
@@ -71,9 +98,66 @@ describe("searchLocalRecords", () => {
 
     assert.deepEqual(searchLocalRecords(input, "other user's secret"), []);
   });
+
+  it("reuses a pre-built index across queries and matches localized date and interaction kinds", () => {
+    const input = makeInput({
+      importantDates: [
+        makeImportantDate({
+          id: "bday-1",
+          title: "Special day",
+          kind: "birthday",
+          personId: "person-1",
+        }),
+      ],
+      interactions: [
+        makeInteraction({
+          id: "call-1",
+          kind: "call",
+          summary: "Weekend catch-up",
+          personId: "person-1",
+        }),
+      ],
+    });
+
+    const ptIndex = buildLocalSearchIndex(input, createTranslator("pt"));
+    assert.equal(
+      queryLocalSearchIndex(ptIndex, "aniversario", "dates")[0]?.id,
+      "bday-1",
+    );
+    assert.equal(
+      queryLocalSearchIndex(ptIndex, "aniversário", "dates")[0]?.id,
+      "bday-1",
+    );
+    assert.equal(
+      queryLocalSearchIndex(ptIndex, "birthday", "dates")[0]?.id,
+      "bday-1",
+    );
+    assert.equal(
+      queryLocalSearchIndex(ptIndex, "chamada", "interactions")[0]?.id,
+      "call-1",
+    );
+    assert.equal(
+      queryLocalSearchIndex(ptIndex, "call", "interactions")[0]?.id,
+      "call-1",
+    );
+
+    const frIndex = buildLocalSearchIndex(input, createTranslator("fr"));
+    assert.equal(
+      queryLocalSearchIndex(frIndex, "appel", "interactions")[0]?.id,
+      "call-1",
+    );
+
+    const esIndex = buildLocalSearchIndex(input, createTranslator("es"));
+    assert.equal(
+      queryLocalSearchIndex(esIndex, "llamada", "interactions")[0]?.id,
+      "call-1",
+    );
+  });
 });
 
-function makeInput(overrides: Partial<LocalSearchInput> = {}): LocalSearchInput {
+function makeInput(
+  overrides: Partial<LocalSearchInput> = {},
+): LocalSearchInput {
   const people = [
     makePerson({
       id: "person-1",
@@ -89,10 +173,27 @@ function makeInput(overrides: Partial<LocalSearchInput> = {}): LocalSearchInput 
   return {
     people,
     groups,
-    notes: [makeNote({ personId: "person-1", title: "Career", body: "Started a new job", pinned: true })],
-    memories: [makeMemory({ title: "Lisbon dinner", peopleIds: ["person-1"], location: "Lisbon" })],
-    importantDates: [makeImportantDate({ title: "Anniversary dinner", personId: "person-1" })],
-    interactions: [makeInteraction({ personId: "person-1", summary: "Coffee catch-up" })],
+    notes: [
+      makeNote({
+        personId: "person-1",
+        title: "Career",
+        body: "Started a new job",
+        pinned: true,
+      }),
+    ],
+    memories: [
+      makeMemory({
+        title: "Lisbon dinner",
+        peopleIds: ["person-1"],
+        location: "Lisbon",
+      }),
+    ],
+    importantDates: [
+      makeImportantDate({ title: "Anniversary dinner", personId: "person-1" }),
+    ],
+    interactions: [
+      makeInteraction({ personId: "person-1", summary: "Coffee catch-up" }),
+    ],
     ...overrides,
   };
 }
@@ -135,7 +236,9 @@ function makeMemory(overrides: Partial<Memory> = {}): Memory {
   };
 }
 
-function makeImportantDate(overrides: Partial<ImportantDate> = {}): ImportantDate {
+function makeImportantDate(
+  overrides: Partial<ImportantDate> = {},
+): ImportantDate {
   return {
     id: "date",
     ownerId: "owner-1",

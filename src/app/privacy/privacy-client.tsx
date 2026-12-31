@@ -15,7 +15,8 @@ const sections = [
   "retention",
   "changes",
 ] as const;
-const contactEmail = "albertomtferreira@gmail.com";
+const contactEmail =
+  process.env.NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL?.trim() || "privacy@keepl.app";
 
 export function PrivacyClient() {
   const { t, locale } = useI18n();
@@ -50,6 +51,8 @@ export function PrivacyClient() {
           <a
             className="underline underline-offset-4"
             href="https://developers.google.com/terms/api-services-user-data-policy"
+            target="_blank"
+            rel="noopener noreferrer"
           >
             {t("privacy", "googlePolicy")}
           </a>

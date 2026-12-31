@@ -2,10 +2,12 @@ import {
   doc,
   runTransaction,
   serverTimestamp,
+  where,
   type Transaction,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import * as repositories from "@/repositories";
+import { contactImportId } from "@/services/google/contacts/model";
 import {
   buildPlan,
   references,
@@ -33,8 +35,136 @@ const collectionRepositories = {
   reminders: repositories.remindersRepository,
 };
 
+function emptySnapshot(): Snapshot {
+  return {
+    people: [],
+    groups: [],
+    relationships: [],
+    importantDates: [],
+    personNotes: [],
+    memories: [],
+    interactions: [],
+    reminders: [],
+  };
+}
+
+async function loadScopedTarget(
+  ownerId: string,
+  target: Target,
+): Promise<Snapshot> {
+  const snapshot = emptySnapshot();
+
+  if (target.collection === "importantDates") {
+    const [root, reminders] = await Promise.all([
+      repositories.importantDatesRepository.getById(ownerId, target.id),
+      repositories.remindersRepository.list(ownerId, {
+        constraints: [where("importantDateId", "==", target.id)],
+        scanAll: true,
+      }),
+    ]);
+    snapshot.importantDates = root ? [root as unknown as RecordData] : [];
+    snapshot.reminders = reminders as unknown as RecordData[];
+    return snapshot;
+  }
+
+  if (target.collection === "memories") {
+    const [root, reminders] = await Promise.all([
+      repositories.memoriesRepository.getById(ownerId, target.id),
+      repositories.remindersRepository.list(ownerId, { scanAll: true }),
+    ]);
+    snapshot.memories = root ? [root as unknown as RecordData] : [];
+    snapshot.reminders = reminders as unknown as RecordData[];
+    return snapshot;
+  }
+
+  if (target.collection === "groups") {
+    const [root, people] = await Promise.all([
+      repositories.groupsRepository.getById(ownerId, target.id),
+      repositories.peopleRepository.list(ownerId, { scanAll: true }),
+    ]);
+    snapshot.groups = root ? [root as unknown as RecordData] : [];
+    snapshot.people = people as unknown as RecordData[];
+    return snapshot;
+  }
+
+  // target.collection === "people": use existing composite indexes on person-scoped collections.
+  const [
+    root,
+    personNotes,
+    importantDates,
+    interactions,
+    outgoingRelationships,
+    incomingRelationships,
+    memories,
+    reminders,
+  ] = await Promise.all([
+    repositories.peopleRepository.getById(ownerId, target.id),
+    repositories.personNotesRepository.list(ownerId, {
+      constraints: [where("personId", "==", target.id)],
+      scanAll: true,
+    }),
+    repositories.importantDatesRepository.list(ownerId, {
+      constraints: [where("personId", "==", target.id)],
+      scanAll: true,
+    }),
+    repositories.interactionsRepository.list(ownerId, {
+      constraints: [where("personId", "==", target.id)],
+      scanAll: true,
+    }),
+    repositories.relationshipsRepository.list(ownerId, {
+      constraints: [where("fromPersonId", "==", target.id)],
+      scanAll: true,
+    }),
+    repositories.relationshipsRepository.list(ownerId, {
+      constraints: [where("toPersonId", "==", target.id)],
+      scanAll: true,
+    }),
+    repositories.memoriesRepository.list(ownerId, {
+      constraints: [where("peopleIds", "array-contains", target.id)],
+      scanAll: true,
+    }),
+    repositories.remindersRepository.list(ownerId, { scanAll: true }),
+  ]);
+
+  const uniqueRelationships = new Map<string, RecordData>();
+  for (const relationship of [
+    ...outgoingRelationships,
+    ...incomingRelationships,
+  ]) {
+    uniqueRelationships.set(
+      relationship.id,
+      relationship as unknown as RecordData,
+    );
+  }
+
+  snapshot.people = root ? [root as unknown as RecordData] : [];
+  snapshot.personNotes = personNotes as unknown as RecordData[];
+  snapshot.importantDates = importantDates as unknown as RecordData[];
+  snapshot.interactions = interactions as unknown as RecordData[];
+  snapshot.relationships = [...uniqueRelationships.values()];
+  snapshot.memories = memories as unknown as RecordData[];
+  snapshot.reminders = reminders as unknown as RecordData[];
+  return snapshot;
+}
+
+async function resolveGoogleContactClaimId(plan: Plan) {
+  if (plan.target?.collection !== "people") return null;
+  const link = plan.root?.googleContact as
+    { accountId?: unknown; resourceName?: unknown } | undefined;
+  if (
+    typeof link?.accountId !== "string" ||
+    typeof link?.resourceName !== "string"
+  ) {
+    return null;
+  }
+  return contactImportId(plan.ownerId, link.accountId, link.resourceName);
+}
+
 export const lifecycleBackend: Backend = {
-  async load(ownerId) {
+  async load(ownerId, target) {
+    if (target) {
+      return loadScopedTarget(ownerId, target);
+    }
     return Object.fromEntries(
       await Promise.all(
         lifecycleCollections.map(async (key) => [
@@ -50,9 +180,26 @@ export const lifecycleBackend: Backend = {
     );
   },
   async apply(plan, actions, finish) {
-    await runTransaction(db, (transaction) =>
-      applyActions(plan, actions, port(transaction), finish, serverTimestamp()),
-    );
+    const claimId = finish ? await resolveGoogleContactClaimId(plan) : null;
+    await runTransaction(db, async (transaction) => {
+      const claimRef = claimId ? doc(db, "googleContactLinks", claimId) : null;
+      const claimSnap = claimRef ? await transaction.get(claimRef) : null;
+      await applyActions(
+        plan,
+        actions,
+        port(transaction),
+        finish,
+        serverTimestamp(),
+      );
+      if (
+        claimRef &&
+        claimSnap?.exists() &&
+        claimSnap.data().ownerId === plan.ownerId &&
+        claimSnap.data().personId === plan.target?.id
+      ) {
+        transaction.delete(claimRef);
+      }
+    });
   },
 };
 
@@ -74,7 +221,7 @@ function port(transaction: Transaction): TransactionPort {
 }
 
 export async function previewLifecycle(ownerId: string, target?: Target) {
-  const data = await lifecycleBackend.load(ownerId);
+  const data = await lifecycleBackend.load(ownerId, target);
   if (
     target &&
     !data[target.collection].some((record) => record.id === target.id)

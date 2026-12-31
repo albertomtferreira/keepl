@@ -1,8 +1,8 @@
 import {
   doc,
   getDoc,
+  runTransaction,
   serverTimestamp,
-  setDoc,
   updateDoc,
   type Firestore,
   type WithFieldValue,
@@ -37,16 +37,24 @@ export class UserProfilesRepository {
   }
 
   async upsert(userId: string, data: UpsertUserProfileInput) {
-    await setDoc(
-      this.ref(userId),
-      {
-        ...data,
-        ownerId: userId,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      } as WithFieldValue<FirestoreEntityData<UserProfile>>,
-      { merge: true },
-    );
+    const ref = this.ref(userId);
+    await runTransaction(this.firestore, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      if (snapshot.exists()) {
+        transaction.update(ref, {
+          ...data,
+          ownerId: userId,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        transaction.set(ref, {
+          ...data,
+          ownerId: userId,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        } as WithFieldValue<FirestoreEntityData<UserProfile>>);
+      }
+    });
   }
 
   async updateLocale(userId: string, locale: string) {

@@ -1,7 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Save } from "lucide-react";
+import { deleteField } from "firebase/firestore";
+import { ArrowLeft, Plus, Save, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useRef } from "react";
@@ -21,7 +22,11 @@ import { useI18n } from "@/lib/i18n/i18n-context";
 import { groupsRepository } from "@/repositories/groups";
 import { peopleRepository } from "@/repositories/people";
 import type { Group, Person } from "@/types";
-import { birthdayInputValue, parseBirthdayInput } from "./person-format";
+import {
+  birthdayInputValue,
+  normalizeContactPoints,
+  parseBirthdayInput,
+} from "./person-format";
 
 type PersonFormProps = {
   person?: Person;
@@ -98,19 +103,28 @@ export function PersonForm({ person }: PersonFormProps) {
   } = useForm<PersonFormValues>({
     resolver: zodResolver(personSchema),
     values: {
-      firstName: person?.firstName ?? "",
+      firstName:
+        person?.firstName ||
+        (!person?.lastName ? person?.displayName : "") ||
+        "",
       lastName: person?.lastName ?? "",
       nickname: person?.nickname ?? "",
       birthday: birthdayInputValue(person?.birthday),
       includeBirthdayYear: Boolean(person?.birthday?.year),
-      phone:
-        person?.phoneNumbers?.find((phone) => phone.primary)?.value ??
-        person?.phoneNumbers?.[0]?.value ??
-        "",
-      email:
-        person?.emails?.find((email) => email.primary)?.value ??
-        person?.emails?.[0]?.value ??
-        "",
+      phoneNumbers: person?.phoneNumbers?.length
+        ? person.phoneNumbers.map((item) => ({
+            label: item.label ?? "",
+            value: item.value,
+            primary: Boolean(item.primary),
+          }))
+        : [{ label: "", value: "", primary: true }],
+      emails: person?.emails?.length
+        ? person.emails.map((item) => ({
+            label: item.label ?? "",
+            value: item.value,
+            primary: Boolean(item.primary),
+          }))
+        : [{ label: "", value: "", primary: true }],
       socialProfiles: person?.socialProfiles ?? [],
     },
   });
@@ -118,6 +132,8 @@ export function PersonForm({ person }: PersonFormProps) {
     control,
     name: "includeBirthdayYear",
   });
+  const phoneNumbers = useFieldArray({ control, name: "phoneNumbers" });
+  const emails = useFieldArray({ control, name: "emails" });
   const socialProfiles = useFieldArray({ control, name: "socialProfiles" });
 
   useEffect(() => {
@@ -195,29 +211,19 @@ export function PersonForm({ person }: PersonFormProps) {
         const displayName = [values.firstName, values.lastName]
           .filter(Boolean)
           .join(" ");
-        const optionalFields = {
-          ...(values.lastName ? { lastName: values.lastName } : {}),
-          ...(values.nickname ? { nickname: values.nickname } : {}),
-          ...(values.birthday
-            ? {
-                birthday: parseBirthdayInput(
-                  values.birthday,
-                  values.includeBirthdayYear,
-                ),
-              }
-            : {}),
-          ...(person?.sourceId ? { sourceId: person.sourceId } : {}),
-          ...(person?.photo ? { photo: person.photo } : {}),
-        };
-        const payload = {
+        const parsedBirthday = values.birthday
+          ? parseBirthdayInput(
+              values.birthday,
+              Boolean(values.includeBirthdayYear),
+            )
+          : undefined;
+        const basePayload = {
           displayName: values.nickname
             ? `${displayName} (${values.nickname})`
             : displayName,
           firstName: values.firstName,
-          phoneNumbers: values.phone
-            ? [{ value: values.phone, primary: true }]
-            : [],
-          emails: values.email ? [{ value: values.email, primary: true }] : [],
+          phoneNumbers: normalizeContactPoints(values.phoneNumbers),
+          emails: normalizeContactPoints(values.emails),
           socialProfiles: (values.socialProfiles ?? []).map((profile) => ({
             platform: profile.platform,
             ...(profile.handle ? { handle: profile.handle } : {}),
@@ -226,16 +232,27 @@ export function PersonForm({ person }: PersonFormProps) {
           groupIds: selectedGroupIds,
           source: person?.source ?? "manual",
           archivedAt: person?.archivedAt ?? null,
-          ...optionalFields,
+          ...(person?.sourceId ? { sourceId: person.sourceId } : {}),
+          ...(person?.photo ? { photo: person.photo } : {}),
         };
 
         if (person) {
-          await peopleRepository.update(user.uid, person.id, payload);
+          await peopleRepository.update(user.uid, person.id, {
+            ...basePayload,
+            lastName: values.lastName ? values.lastName : deleteField(),
+            nickname: values.nickname ? values.nickname : deleteField(),
+            birthday: parsedBirthday ?? deleteField(),
+          });
           router.push(`/people/${person.id}`);
         } else {
           const id = await peopleRepository.create(
             user.uid,
-            payload,
+            {
+              ...basePayload,
+              ...(values.lastName ? { lastName: values.lastName } : {}),
+              ...(values.nickname ? { nickname: values.nickname } : {}),
+              ...(parsedBirthday ? { birthday: parsedBirthday } : {}),
+            },
             (requestId.current ??= crypto.randomUUID()),
           );
           router.push(`/people/${id}`);
@@ -310,22 +327,120 @@ export function PersonForm({ person }: PersonFormProps) {
               />
             )}
           />
-          <Field label={t("personForm", "phone")} error={errors.phone?.message}>
-            <input
-              className={inputClassName}
-              type="tel"
-              autoComplete="tel"
-              {...register("phone")}
-            />
-          </Field>
-          <Field label={t("personForm", "email")} error={errors.email?.message}>
-            <input
-              className={inputClassName}
-              type="email"
-              autoComplete="email"
-              {...register("email")}
-            />
-          </Field>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <section className="space-y-3 rounded-lg border bg-white p-4">
+            <h2 className="text-sm font-medium">{t("personForm", "phones")}</h2>
+            {phoneNumbers.fields.map((field, index) => (
+              <div
+                key={field.id}
+                className="grid gap-2 sm:grid-cols-[1fr_minmax(0,0.8fr)_auto] sm:items-end"
+              >
+                <Field
+                  label={t("personForm", "phone")}
+                  error={errors.phoneNumbers?.[index]?.value?.message}
+                >
+                  <input
+                    className={inputClassName}
+                    type="tel"
+                    autoComplete="tel"
+                    {...register(`phoneNumbers.${index}.value`)}
+                  />
+                </Field>
+                <Field
+                  label={t("personForm", "contactLabel")}
+                  error={errors.phoneNumbers?.[index]?.label?.message}
+                >
+                  <input
+                    className={inputClassName}
+                    placeholder={t("personForm", "contactLabelPlaceholder")}
+                    {...register(`phoneNumbers.${index}.label`)}
+                  />
+                </Field>
+                {phoneNumbers.fields.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("personForm", "removePhone", {
+                      count: index + 1,
+                    })}
+                    onClick={() => phoneNumbers.remove(index)}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                phoneNumbers.append({ label: "", value: "", primary: false })
+              }
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("personForm", "addPhone")}
+            </Button>
+          </section>
+
+          <section className="space-y-3 rounded-lg border bg-white p-4">
+            <h2 className="text-sm font-medium">{t("personForm", "emails")}</h2>
+            {emails.fields.map((field, index) => (
+              <div
+                key={field.id}
+                className="grid gap-2 sm:grid-cols-[1fr_minmax(0,0.8fr)_auto] sm:items-end"
+              >
+                <Field
+                  label={t("personForm", "email")}
+                  error={errors.emails?.[index]?.value?.message}
+                >
+                  <input
+                    className={inputClassName}
+                    type="email"
+                    autoComplete="email"
+                    {...register(`emails.${index}.value`)}
+                  />
+                </Field>
+                <Field
+                  label={t("personForm", "contactLabel")}
+                  error={errors.emails?.[index]?.label?.message}
+                >
+                  <input
+                    className={inputClassName}
+                    placeholder={t("personForm", "contactLabelPlaceholder")}
+                    {...register(`emails.${index}.label`)}
+                  />
+                </Field>
+                {emails.fields.length > 1 ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("personForm", "removeEmail", {
+                      count: index + 1,
+                    })}
+                    onClick={() => emails.remove(index)}
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                emails.append({ label: "", value: "", primary: false })
+              }
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              {t("personForm", "addEmail")}
+            </Button>
+          </section>
         </div>
 
         <section

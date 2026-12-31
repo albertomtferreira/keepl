@@ -7,7 +7,7 @@ import {
   startOfDay,
   subDays,
 } from "date-fns";
-import { Timestamp } from "firebase/firestore";
+import { deleteField, Timestamp } from "firebase/firestore";
 import { CalendarPlus, Pencil, Save, Trash2, X } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { Controller, useWatch, useForm } from "react-hook-form";
@@ -26,7 +26,9 @@ import {
   formatFlexibleDate,
   formatRelativeDateLabel,
   getNextAnnualOccurrence,
+  getOneTimeOccurrence,
 } from "@/lib/dates/flexible-date";
+import { useLocalDay } from "@/lib/dates/use-local-day";
 import { importantDatesRepository } from "@/repositories/important-dates";
 import { remindersRepository } from "@/repositories/reminders";
 import type { FlexibleDate, ImportantDate, ImportantDateKind } from "@/types";
@@ -51,7 +53,7 @@ export function ImportantDateManager({
   const [reminderLoading, setReminderLoading] = useState(false);
   const [reminderFailed, setReminderFailed] = useState(false);
   const { locale, t } = useI18n();
-  const [today] = useState(() => new Date());
+  const today = useLocalDay();
   const [editing, setEditing] = useState<ImportantDate | "new" | null>(null);
   const [error, setError] = useState<
     | keyof (typeof import("@/lib/i18n/messages/en.json"))["importantDates"]
@@ -133,28 +135,29 @@ export function ImportantDateManager({
         return;
       }
 
-      const payload = {
+      const basePayload = {
         personId,
         title: values.title,
         date,
         kind: values.kind as ImportantDateKind,
         repeatsAnnually: values.repeatsAnnually,
-        ...(values.notes ? { notes: values.notes } : {}),
       };
 
       let importantDateId: string;
 
       if (editing && editing !== "new") {
         importantDateId = editing.id;
-        await importantDatesRepository.update(
-          user.uid,
-          importantDateId,
-          payload,
-        );
+        await importantDatesRepository.update(user.uid, importantDateId, {
+          ...basePayload,
+          notes: values.notes ? values.notes : deleteField(),
+        });
       } else {
         importantDateId = await importantDatesRepository.create(
           user.uid,
-          payload,
+          {
+            ...basePayload,
+            ...(values.notes ? { notes: values.notes } : {}),
+          },
           (requestId.current ??= crypto.randomUUID()),
         );
       }
@@ -200,7 +203,9 @@ export function ImportantDateManager({
         <LoadState retry={() => editing && startEditing(editing)} />
       ) : null}
       {dates.map((date) => {
-        const next = getNextAnnualOccurrence(date.date);
+        const next = date.repeatsAnnually
+          ? getNextAnnualOccurrence(date.date, today)
+          : getOneTimeOccurrence(date.date, today);
         const daysUntil = next
           ? Math.max(0, differenceInCalendarDays(next, today))
           : null;
@@ -212,7 +217,7 @@ export function ImportantDateManager({
                 <p className="text-sm text-muted-foreground">
                   {formatFlexibleDate(date.date, locale)}
                   {daysUntil !== null
-                    ? ` Â· ${formatRelativeDateLabel(daysUntil, locale)}`
+                    ? ` · ${formatRelativeDateLabel(daysUntil, locale)}`
                     : ""}
                 </p>
                 {date.notes ? (
@@ -483,15 +488,6 @@ function getReminderDate(
   }
 
   return reminderDate < today ? null : reminderDate;
-}
-
-function getOneTimeOccurrence(date: FlexibleDate, from: Date) {
-  if (!date.year || !date.month || !date.day) {
-    return getNextAnnualOccurrence(date, from);
-  }
-
-  const occurrence = startOfDay(new Date(date.year, date.month - 1, date.day));
-  return occurrence < startOfDay(from) ? null : occurrence;
 }
 
 function getReminderPresetValue(
