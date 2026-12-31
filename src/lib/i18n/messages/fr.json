@@ -18,6 +18,8 @@
     "mobileNavigation": "Navigation mobile"
   },
   "common": {
+    "tooLong": "Utilise {max} caractères maximum",
+    "tooMany": "Utilise {max} éléments maximum",
     "back": "Retour",
     "savePerson": "Enregistrer",
     "saving": "Enregistrement",
@@ -130,6 +132,7 @@
     "firstMemoryHint": "Capture un moment et relie-le aux personnes qui étaient là."
   },
   "memoryForm": {
+    "tooManyPhotos": "Un souvenir peut contenir {max} photos maximum",
     "title": "Titre",
     "location": "Lieu",
     "startDate": "Date de début",
@@ -212,6 +215,7 @@
     "dismissReminder": "Ignorer le rappel {title}"
   },
   "personForm": {
+    "fullNameTooLong": "Le nom complet, surnom compris, doit contenir {max} caractères maximum",
     "firstName": "Prénom",
     "lastName": "Nom",
     "nickname": "Surnom",
@@ -291,6 +295,7 @@
     "loadError": "Impossible de charger le graphe des relations."
   },
   "exportImportPage": {
+    "importLimitError": "{collection}, élément {record} : « {field} » dépasse la limite de {max}. Réduis-le dans le fichier et réessaie. Aucun élément n’a été enregistré.",
     "exportTitle": "Exporter tes données",
     "exportDescription": "Télécharge un fichier JSON versionné contenant uniquement les enregistrements de ton compte Keepl.",
     "downloadJson": "Télécharger JSON",

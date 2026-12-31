@@ -29,6 +29,7 @@ import {
   LOCAL_INDEX_LIMIT,
 } from "../../src/repositories/base-repository";
 import type { Person } from "../../src/types";
+import { fieldLimits } from "../../src/lib/field-limits";
 
 import { commitImportChunk } from "../../src/services/import/import-data";
 import { searchLocalRecords } from "../../src/lib/search/local-search";
@@ -369,6 +370,73 @@ describe("deployed rule source against Firestore", () => {
       }),
     );
   });
+});
+
+it("rules enforce exactly the limits that forms and import validate", async () => {
+  const alice = env.authenticatedContext("alice").firestore();
+  const lists = [
+    "phoneNumbers",
+    "emails",
+    "socialProfiles",
+    "groupIds",
+    "peopleIds",
+    "tags",
+    "photos",
+  ];
+  for (const [name, fields] of Object.entries(fieldLimits)) {
+    for (const [field, max] of Object.entries(fields)) {
+      // Accented text also proves both sides count characters rather than bytes.
+      const value = (size: number) =>
+        lists.includes(field) ? Array(size).fill("é") : "é".repeat(size);
+      const ref = doc(alice, name, `limit-${field}`);
+      const base = validDoc(name, "alice");
+      await assertSucceeds(setDoc(ref, { ...base, [field]: value(max) }));
+      await assertFails(updateDoc(ref, { [field]: value(max + 1) }));
+    }
+  }
+});
+
+it("records saved before size limits can still be deleted and detached, but not otherwise changed", async () => {
+  const alice = env.authenticatedContext("alice").firestore();
+  const bob = env.authenticatedContext("bob").firestore();
+  const oversized = {
+    people: { firstName: "x".repeat(121), groupIds: ["g1", "g2"] },
+    groups: { description: "x".repeat(1001) },
+    importantDates: { notes: "x".repeat(2001) },
+    memories: { location: "x".repeat(301), peopleIds: ["p1", "p2"] },
+  };
+  await env.withSecurityRulesDisabled(async (context) => {
+    for (const [name, extra] of Object.entries(oversized))
+      await setDoc(doc(context.firestore(), name, "old"), {
+        ...validDoc(name, "alice"),
+        ...extra,
+      });
+  });
+  for (const [name, key] of [
+    ["people", "groupIds"],
+    ["memories", "peopleIds"],
+  ]) {
+    const ref = doc(alice, name, "old");
+    const updatedAt = Timestamp.now();
+    await assertFails(updateDoc(ref, { [key]: ["other"], updatedAt }));
+    await assertFails(updateDoc(ref, { [key]: [], unknown: true }));
+    await assertFails(updateDoc(doc(bob, name, "old"), { [key]: [] }));
+    await assertSucceeds(
+      updateDoc(ref, { [key]: [key === "groupIds" ? "g1" : "p1"], updatedAt }),
+    );
+  }
+  for (const name of Object.keys(oversized)) {
+    const ref = doc(alice, name, "old");
+    await assertFails(updateDoc(ref, { ...validUpdate(name) }));
+    await assertFails(
+      updateDoc(ref, { ...validUpdate(name), deletionPending: true }),
+    );
+    await assertFails(
+      updateDoc(doc(bob, name, "old"), { deletionPending: true }),
+    );
+    await assertSucceeds(updateDoc(ref, { deletionPending: true }));
+    await assertSucceeds(deleteDoc(ref));
+  }
 });
 
 it("real repository transactions create, retry, validate references and enforce ownership", async () => {

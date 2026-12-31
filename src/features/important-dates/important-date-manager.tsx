@@ -73,6 +73,7 @@ export function ImportantDateManager({
       createDateSchema({
         validationTitle: t("importantDates", "validationTitle"),
         validationDate: t("importantDates", "validationDate"),
+        tooLong: (max) => t("common", "tooLong", { max }),
       }),
     ),
     values: formValues(editing),

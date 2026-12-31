@@ -18,6 +18,8 @@
     "mobileNavigation": "Navegação móvel"
   },
   "common": {
+    "tooLong": "Usa no máximo {max} caracteres",
+    "tooMany": "Usa no máximo {max}",
     "back": "Voltar",
     "savePerson": "Guardar pessoa",
     "saving": "A guardar",
@@ -130,6 +132,7 @@
     "firstMemoryHint": "Guarda um momento e liga-o às pessoas que estiveram lá."
   },
   "memoryForm": {
+    "tooManyPhotos": "Uma memória pode ter no máximo {max} fotos",
     "title": "Título",
     "location": "Local",
     "startDate": "Data de início",
@@ -212,6 +215,7 @@
     "dismissReminder": "Dispensar lembrete {title}"
   },
   "personForm": {
+    "fullNameTooLong": "O nome completo, incluindo a alcunha, deve ter no máximo {max} caracteres",
     "firstName": "Nome próprio",
     "lastName": "Apelido",
     "nickname": "Alcunha",
@@ -291,6 +295,7 @@
     "loadError": "Não foi possível carregar o grafo de relações."
   },
   "exportImportPage": {
+    "importLimitError": "{collection}, registo {record}: “{field}” excede o limite de {max}. Reduz no ficheiro e tenta novamente. Nenhum registo foi gravado.",
     "exportTitle": "Exportar os teus dados",
     "exportDescription": "Transfere um ficheiro JSON versionado com apenas os registos da tua conta Keepl.",
     "downloadJson": "Transferir JSON",

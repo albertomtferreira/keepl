@@ -13,11 +13,13 @@ import { Button } from "@/components/ui/button";
 import { suggestedGroupNames } from "@/features/groups/group-suggestions";
 import {
   createPersonSchema,
+  personDisplayName,
   type PersonFormValues,
 } from "@/features/people/person-validation";
 import { useMutation, MutationError } from "@/lib/async/use-mutation";
 import { LoadState } from "@/components/ui/load-state";
 import { useAuth } from "@/lib/auth/auth-context";
+import { fieldLimits } from "@/lib/field-limits";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { groupsRepository } from "@/repositories/groups";
 import { peopleRepository } from "@/repositories/people";
@@ -89,6 +91,8 @@ export function PersonForm({ person }: PersonFormProps) {
         socialPlatformRequired: t("socialProfiles", "platformRequired"),
         socialContactRequired: t("socialProfiles", "contactRequired"),
         socialUrlInvalid: t("socialProfiles", "invalidUrl"),
+        tooLong: (max) => t("common", "tooLong", { max }),
+        fullNameTooLong: (max) => t("personForm", "fullNameTooLong", { max }),
       }),
     [t],
   );
@@ -139,6 +143,9 @@ export function PersonForm({ person }: PersonFormProps) {
   useEffect(() => {
     if (isSubmitted) void trigger();
   }, [isSubmitted, t, trigger]);
+
+  const groupLimitReached =
+    selectedGroupIds.length >= fieldLimits.people.groupIds;
 
   function toggleGroup(groupId: string) {
     setSelectedGroupIds((current) =>
@@ -208,9 +215,6 @@ export function PersonForm({ person }: PersonFormProps) {
       setFormError(null);
 
       try {
-        const displayName = [values.firstName, values.lastName]
-          .filter(Boolean)
-          .join(" ");
         const parsedBirthday = values.birthday
           ? parseBirthdayInput(
               values.birthday,
@@ -218,9 +222,7 @@ export function PersonForm({ person }: PersonFormProps) {
             )
           : undefined;
         const basePayload = {
-          displayName: values.nickname
-            ? `${displayName} (${values.nickname})`
-            : displayName,
+          displayName: personDisplayName(values),
           firstName: values.firstName,
           phoneNumbers: normalizeContactPoints(values.phoneNumbers),
           emails: normalizeContactPoints(values.emails),
@@ -377,6 +379,9 @@ export function PersonForm({ person }: PersonFormProps) {
               type="button"
               variant="outline"
               size="sm"
+              disabled={
+                phoneNumbers.fields.length >= fieldLimits.people.phoneNumbers
+              }
               onClick={() =>
                 phoneNumbers.append({ label: "", value: "", primary: false })
               }
@@ -433,6 +438,7 @@ export function PersonForm({ person }: PersonFormProps) {
               type="button"
               variant="outline"
               size="sm"
+              disabled={emails.fields.length >= fieldLimits.people.emails}
               onClick={() =>
                 emails.append({ label: "", value: "", primary: false })
               }
@@ -535,6 +541,9 @@ export function PersonForm({ person }: PersonFormProps) {
             type="button"
             variant="outline"
             size="sm"
+            disabled={
+              socialProfiles.fields.length >= fieldLimits.people.socialProfiles
+            }
             onClick={() =>
               socialProfiles.append({ platform: "", handle: "", url: "" })
             }
@@ -560,6 +569,9 @@ export function PersonForm({ person }: PersonFormProps) {
                   <input
                     type="checkbox"
                     checked={selectedGroupIds.includes(group.id)}
+                    disabled={
+                      groupLimitReached && !selectedGroupIds.includes(group.id)
+                    }
                     onChange={() => toggleGroup(group.id)}
                     className="size-4 accent-primary"
                   />
@@ -576,6 +588,7 @@ export function PersonForm({ person }: PersonFormProps) {
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={groupLimitReached}
                   onClick={() => createGroup(name)}
                 >
                   {t("personForm", "addSuggestedGroup", { name })}
@@ -586,6 +599,7 @@ export function PersonForm({ person }: PersonFormProps) {
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
             <input
               value={newGroupName}
+              maxLength={fieldLimits.groups.name}
               onChange={(event) => setNewGroupName(event.target.value)}
               className={inputClassName}
               aria-label={t("personForm", "newGroupName")}
@@ -594,6 +608,7 @@ export function PersonForm({ person }: PersonFormProps) {
             <Button
               type="button"
               variant="outline"
+              disabled={groupLimitReached}
               onClick={() => createGroup(newGroupName)}
             >
               {t("personForm", "addGroup")}

@@ -10,6 +10,15 @@ export async function signIn(page: Page, name: string) {
   await popup.getByRole("button", { name: /sign in/i }).click();
   await expect(page).toHaveURL(/\/home/);
 }
+export async function fillDate(page: Page, label: string, isoDate: string) {
+  const [year, month, day] = isoDate.split("-");
+  const picker = page.getByRole("group", { name: label, exact: true });
+  await picker.getByLabel("Day", { exact: true }).fill(String(Number(day)));
+  // The only select in the picker; its wrapping label also contains the options.
+  await picker.getByRole("combobox").selectOption(String(Number(month)));
+  await picker.getByLabel("Include year", { exact: true }).check();
+  await picker.getByLabel("Year", { exact: true }).fill(year);
+}
 export async function addPerson(page: Page, name: string) {
   if (!(await page.locator('a[href="/people/new"]:visible').count())) {
     await page.locator('a[href="/people"]:visible').first().click();

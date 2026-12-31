@@ -15,7 +15,7 @@ rules_version = '2';
 // Access Matrix (single-owner private app; default deny everywhere else):
 // - users/{userId}: owner-only get (including missing doc for transactional upsert), create, update (immutable ownerId/createdAt), delete; list denied.
 // - googleContactLinks/{claimId}: owner-only get (including missing doc for transaction claim check), list, create/update (strict keys + verified owned people/{personId}), delete.
-// - All 8 domain collections: owner-only get (including missing doc for transactional create/restore checks), list, create (ownerId == auth.uid + strict schema/size bounds), update (immutable ownerId/createdAt + strict schema/size bounds), delete.
+// - All 8 domain collections: owner-only get (including missing doc for transactional create/restore checks), list, create (ownerId == auth.uid + strict schema/size bounds), update (immutable ownerId/createdAt + strict schema/size bounds; deletion locks and reference removal are exempt from schema bounds), delete.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -33,6 +33,21 @@ service cloud.firestore {
 
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Records saved before size limits existed must still be deletable. These two
+    // updates cannot add or change user content, so they skip schema validation.
+    function isDeletionLock() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletionPending'])
+        && request.resource.data.deletionPending == true;
+    }
+
+    function isReferenceRemoval(key) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([key, 'updatedAt'])
+        && request.resource.data[key] is list
+        && request.resource.data[key].size() < resource.data[key].size()
+        && resource.data[key].hasAll(request.resource.data[key])
+        && request.resource.data.updatedAt is timestamp;
     }
 
     function isValidDocId(value) {
@@ -401,7 +416,7 @@ service cloud.firestore {
       allow update: if ownsExistingDocument()
         && ownsIncomingDocument()
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
-        && isValidPerson(request.resource.data);
+        && (isValidPerson(request.resource.data) || isDeletionLock() || isReferenceRemoval('groupIds'));
     }
 
     match /groups/{documentId} {
@@ -411,7 +426,7 @@ service cloud.firestore {
       allow update: if ownsExistingDocument()
         && ownsIncomingDocument()
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
-        && isValidGroup(request.resource.data);
+        && (isValidGroup(request.resource.data) || isDeletionLock());
     }
 
     match /relationships/{documentId} {
@@ -431,7 +446,7 @@ service cloud.firestore {
       allow update: if ownsExistingDocument()
         && ownsIncomingDocument()
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
-        && isValidImportantDate(request.resource.data);
+        && (isValidImportantDate(request.resource.data) || isDeletionLock());
     }
 
     match /personNotes/{documentId} {
@@ -451,7 +466,7 @@ service cloud.firestore {
       allow update: if ownsExistingDocument()
         && ownsIncomingDocument()
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
-        && isValidMemory(request.resource.data);
+        && (isValidMemory(request.resource.data) || isDeletionLock() || isReferenceRemoval('peopleIds'));
     }
 
     match /interactions/{documentId} {

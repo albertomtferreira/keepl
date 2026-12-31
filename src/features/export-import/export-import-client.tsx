@@ -22,6 +22,7 @@ import {
 } from "@/services/export/export-data";
 import {
   getImportIssues,
+  ImportLimitError,
   importKeeplData,
   parseKeeplImportJson,
   previewKeeplImport,
@@ -181,9 +182,22 @@ export function ExportImportClient() {
       setSelection(buildDefaultSelection(nextPreview));
       setExpandedCollections(defaultExpanded);
       setStatus("preview");
-    } catch {
+    } catch (error) {
+      const limit = error instanceof ImportLimitError ? error : null;
       setStatus("error");
-      setErrorMessage(t("exportImportPage", "importValidationError"));
+      setErrorMessage(
+        limit
+          ? t("exportImportPage", "importLimitError", {
+              collection: t(
+                "exportImportPage",
+                collectionLabelKeys[limit.collection],
+              ),
+              record: limit.record,
+              field: limit.field,
+              max: limit.max,
+            })
+          : t("exportImportPage", "importValidationError"),
+      );
     } finally {
       busy.current = false;
       setPreviewing(false);
@@ -251,11 +265,16 @@ export function ExportImportClient() {
     }));
   }
 
-  const nonEmptyCollections = preview
-    ? getExportCollections().filter(
-        (collection) => preview.exportData.collections[collection].length > 0,
-      )
-    : [];
+  const nonEmptyCollections = useMemo(
+    () =>
+      preview
+        ? getExportCollections().filter(
+            (collection) =>
+              preview.exportData.collections[collection].length > 0,
+          )
+        : [],
+    [preview],
+  );
 
   const filteredByCollection = useMemo(() => {
     const result = {} as Record<

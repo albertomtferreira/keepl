@@ -59,6 +59,7 @@ export function RelationshipManager({
       createRelationshipSchema({
         validationPerson: t("relationships", "validationPerson"),
         validationLabel: t("relationships", "validationLabel"),
+        tooLong: (max) => t("common", "tooLong", { max }),
       }),
     ),
     values: getRelationshipFormValues(

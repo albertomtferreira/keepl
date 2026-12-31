@@ -8,12 +8,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
-import { createMemorySchema } from "./validation";
+import { createMemorySchema, parseTags } from "./validation";
 
 import { Button } from "@/components/ui/button";
 import { useMutation, MutationError } from "@/lib/async/use-mutation";
 import { LoadState } from "@/components/ui/load-state";
 import { useAuth } from "@/lib/auth/auth-context";
+import { fieldLimits } from "@/lib/field-limits";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { memoriesRepository } from "@/repositories/memories";
 import { peopleRepository } from "@/repositories/people";
@@ -92,6 +93,8 @@ export function MemoryForm({
         titleRequired: t("memoryForm", "validationTitle"),
         startDateRequired: t("memoryForm", "validationStartDate"),
         endDateAfterStart: t("memoryForm", "validationEndDate"),
+        tooLong: (max) => t("common", "tooLong", { max }),
+        tooMany: (max) => t("common", "tooMany", { max }),
       }),
     [t],
   );
@@ -132,6 +135,15 @@ export function MemoryForm({
         return;
       }
 
+      if (photos.length > fieldLimits.memories.photos) {
+        setFormError(
+          t("memoryForm", "tooManyPhotos", {
+            max: fieldLimits.memories.photos,
+          }),
+        );
+        return;
+      }
+
       setSaving(true);
       setFormError(null);
 
@@ -142,14 +154,7 @@ export function MemoryForm({
           startDate: Timestamp.fromDate(
             new Date(`${values.startDate}T00:00:00`),
           ),
-          tags: [
-            ...new Set(
-              (values.tags ?? "")
-                .split(",")
-                .map((tag) => tag.trim())
-                .filter(Boolean),
-            ),
-          ],
+          tags: parseTags(values.tags),
           photos,
         };
 
@@ -291,6 +296,11 @@ export function MemoryForm({
                   <input
                     type="checkbox"
                     checked={selectedPeopleIds.includes(person.id)}
+                    disabled={
+                      selectedPeopleIds.length >=
+                        fieldLimits.memories.peopleIds &&
+                      !selectedPeopleIds.includes(person.id)
+                    }
                     onChange={() => togglePerson(person.id)}
                     className="size-4 accent-primary"
                   />

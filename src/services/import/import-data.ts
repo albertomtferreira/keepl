@@ -4,6 +4,7 @@ import {
   runTransaction,
   type Transaction,
 } from "firebase/firestore";
+import { fieldLimits, photoLimits } from "@/lib/field-limits";
 import { db } from "@/lib/firebase/client";
 import { checkReferences, type RecordData } from "@/services/lifecycle/plan";
 import { portableExportSchema } from "./import-schema";
@@ -44,7 +45,52 @@ export function parseKeeplImportJson(input: string): KeeplExportData {
     if (new Set(ids).size !== ids.length)
       throw new Error(`Duplicate IDs: ${collection}`);
   }
+  assertStoredLimits(data);
   return data;
+}
+
+/** Export deliberately skips these limits, so older oversized records can still be backed up. */
+export class ImportLimitError extends Error {
+  constructor(
+    readonly collection: KeeplExportCollection,
+    readonly record: number,
+    readonly field: string,
+    readonly max: number,
+  ) {
+    super(`${collection}[${record}].${field} exceeds ${max}`);
+  }
+}
+
+function assertStoredLimits(data: KeeplExportData) {
+  const check = (
+    collection: KeeplExportCollection,
+    index: number,
+    values: Record<string, unknown>,
+    limits: Record<string, number>,
+    prefix = "",
+  ) => {
+    for (const [field, max] of Object.entries(limits)) {
+      const value = values[field];
+      if (
+        (typeof value === "string" || Array.isArray(value)) &&
+        value.length > max
+      )
+        throw new ImportLimitError(collection, index + 1, prefix + field, max);
+    }
+  };
+  for (const collection of getExportCollections())
+    data.collections[collection].forEach((record, index) => {
+      check(collection, index, record, fieldLimits[collection]);
+      // Rules bound a person's photo fields; memory photos are bounded by count.
+      if (collection === "people" && record.photo)
+        check(
+          collection,
+          index,
+          record.photo as Record<string, unknown>,
+          photoLimits,
+          "photo.",
+        );
+    });
 }
 
 export async function previewKeeplImport(

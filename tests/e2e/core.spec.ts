@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 import { readFile } from "node:fs/promises";
-import { signIn, addPerson } from "./helpers";
+import { signIn, addPerson, fillDate } from "./helpers";
 import { createTranslator } from "../../src/lib/i18n/translate";
 
 test("protected routes, sign-in, writes, import confirmation, locales and account isolation", async ({
@@ -61,7 +61,7 @@ test("protected routes, sign-in, writes, import confirmation, locales and accoun
   ).toBeVisible();
   await page.getByRole("button", { name: "Add date", exact: true }).click();
   await page.locator('input[name="title"]').fill("Annual lunch");
-  await page.getByLabel("Date", { exact: true }).fill("2030-11-20");
+  await fillDate(page, "Date", "2030-11-20");
   await page.locator('select[name="reminderPreset"]').selectOption("0");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Annual lunch", { exact: true })).toBeVisible();

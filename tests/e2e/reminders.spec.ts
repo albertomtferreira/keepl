@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { signIn } from "./helpers";
+import { signIn, fillDate } from "./helpers";
 
 test.use({ serviceWorkers: "block", timezoneId: "Europe/London" });
 
@@ -33,7 +33,7 @@ test("Home and Upcoming show in-app reminders on the day and seven days before",
     await page.locator('a[href="/people"]:visible').first().click();
     await page.locator('a[href="/people/new"]:visible').first().click();
     await page.getByLabel("First name", { exact: true }).fill(names[index]);
-    await page.getByLabel("Birthday", { exact: true }).fill(birthdays[index]);
+    await fillDate(page, "Birthday", birthdays[index]);
     await page
       .getByRole("button", { name: "Save person", exact: true })
       .click();

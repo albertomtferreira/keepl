@@ -21,6 +21,7 @@ import { useMutation, MutationError } from "@/lib/async/use-mutation";
 import { LoadState } from "@/components/ui/load-state";
 import { ReadFailure, settleReads } from "@/lib/async/settle";
 import { useAuth } from "@/lib/auth/auth-context";
+import { fieldLimits } from "@/lib/field-limits";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { normalizeSearchText } from "@/lib/text/normalize";
 import { groupsRepository } from "@/repositories/groups";
@@ -338,6 +339,7 @@ export function PeopleListClient() {
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <input
                         value={editingGroupName}
+                        maxLength={fieldLimits.groups.name}
                         onChange={(event) =>
                           setEditingGroupName(event.target.value)
                         }

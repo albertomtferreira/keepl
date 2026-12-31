@@ -29,6 +29,8 @@ The marker is internal, non-portable state. Export's H1 field allowlist strips i
 
 These guards coordinate current repository/import clients; they are not a Firestore security boundary. Old clients or direct external writes can bypass application-level guards. H5 must verify owner and reference policies in deployed/emulated rules before release. Lifecycle discovery currently reads all eight owner-scoped collections; read budgets and bounded discovery remain H5 work.
 
+Firestore rules enforce size limits, mirrored for forms and import in `src/lib/field-limits.ts`. Records that predate those limits can still be deleted: setting `deletionPending` and removing IDs from `peopleIds`/`groupIds` skip schema validation. Any other edit must first bring the record within the limits.
+
 ## Orphan review
 
 Settings offers an explicit review action. It scans owner-owned records against the full owned dataset, including archived people. Missing required people references remove notes, dates, interactions and relationships. Reminders with missing person/date/memory references, or dates whose person is missing, are proposed for removal. Missing people IDs on memories and missing group IDs on people are proposed for reference removal; memories and people are retained.

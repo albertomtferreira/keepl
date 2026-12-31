@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fieldLimits } from "@/lib/field-limits";
 import { normalizeSearchText } from "@/lib/text/normalize";
 import type { Person } from "@/types/person";
 
@@ -85,8 +86,10 @@ export function mapGoogleContact(input: unknown): GoogleContact | null {
         ...(e.type ? { label: e.type } : {}),
         ...(e.metadata?.primary ? { primary: true } : {}),
       }));
-  const emails = points(p.emailAddresses);
-  const phoneNumbers = points(p.phoneNumbers);
+  // Google allows longer values than Keepl stores; keep what fits so the import succeeds.
+  const limits = fieldLimits.people;
+  const emails = points(p.emailAddresses).slice(0, limits.emails);
+  const phoneNumbers = points(p.phoneNumbers).slice(0, limits.phoneNumbers);
   const displayName =
     name?.displayName?.trim() || emails[0]?.value || phoneNumbers[0]?.value;
   if (!displayName) return null;
@@ -98,9 +101,9 @@ export function mapGoogleContact(input: unknown): GoogleContact | null {
   return {
     resourceName: p.resourceName,
     values: {
-      displayName,
-      firstName: name?.givenName ?? "",
-      lastName: name?.familyName ?? "",
+      displayName: displayName.slice(0, limits.displayName),
+      firstName: (name?.givenName ?? "").slice(0, limits.firstName),
+      lastName: (name?.familyName ?? "").slice(0, limits.lastName),
       emails,
       phoneNumbers,
       ...(birthday ? { birthday } : {}),

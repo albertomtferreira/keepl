@@ -12,6 +12,7 @@ import {
 } from "@/features/interactions/interaction-format";
 import { useMutation, MutationError } from "@/lib/async/use-mutation";
 import { useAuth } from "@/lib/auth/auth-context";
+import { fieldLimits } from "@/lib/field-limits";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { interactionsRepository } from "@/repositories/interactions";
 import type { Interaction, InteractionKind } from "@/types";
@@ -124,6 +125,7 @@ export function InteractionManager({
         <input
           aria-label={t("interactions", "summary")}
           value={summary}
+          maxLength={fieldLimits.interactions.summary}
           onChange={(event) => setSummary(event.target.value)}
           placeholder={t("interactions", "summary")}
           className={inputClassName}

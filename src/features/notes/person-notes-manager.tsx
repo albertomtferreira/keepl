@@ -52,7 +52,10 @@ export function PersonNotesManager({
     reset,
   } = useForm<NoteFormValues>({
     resolver: zodResolver(
-      createNoteSchema({ validationBody: t("notes", "validationBody") }),
+      createNoteSchema({
+        validationBody: t("notes", "validationBody"),
+        tooLong: (max) => t("common", "tooLong", { max }),
+      }),
     ),
     values: formValues(editing),
   });
