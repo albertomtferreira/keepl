@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n/i18n-context";
@@ -24,22 +24,75 @@ export function PhotoViewerDialog({
   photos: PhotoReference[];
 }) {
   const { t } = useI18n();
-  const [downloadError, setDownloadError] = useState(false);
+  const [downloadErrorIndex, setDownloadErrorIndex] = useState<number | null>(
+    null,
+  );
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const photo = photos[currentIndex];
   const hasMany = photos.length > 1;
+  const downloadError = downloadErrorIndex === currentIndex;
+
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+  }, []);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        event.preventDefault();
         onClose();
+        return;
       }
 
       if (event.key === "ArrowLeft" && hasMany) {
         onChangeIndex(previousIndex(currentIndex, photos.length));
+        return;
       }
 
       if (event.key === "ArrowRight" && hasMany) {
         onChangeIndex(nextIndex(currentIndex, photos.length));
+        return;
+      }
+
+      if (event.key === "Tab" && dialogRef.current) {
+        const focusables = [
+          ...dialogRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ];
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (
+          event.shiftKey &&
+          (!active || active === first || !dialogRef.current.contains(active))
+        ) {
+          event.preventDefault();
+          last.focus();
+        } else if (
+          !event.shiftKey &&
+          (!active || active === last || !dialogRef.current.contains(active))
+        ) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     }
 
@@ -58,6 +111,8 @@ export function PhotoViewerDialog({
       return;
     }
 
+    setDownloadErrorIndex(null);
+
     try {
       const blob = await fetchGooglePhotoBlob(mediaUrl);
       const objectUrl = URL.createObjectURL(blob);
@@ -66,9 +121,9 @@ export function PhotoViewerDialog({
       link.download =
         photo.description || `${photo.externalId ?? "keepl-photo"}.jpg`;
       link.click();
-      URL.revokeObjectURL(objectUrl);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch {
-      setDownloadError(true);
+      setDownloadErrorIndex(currentIndex);
     }
   }
 
@@ -78,8 +133,16 @@ export function PhotoViewerDialog({
       role="dialog"
       aria-modal="true"
       aria-label={t("memoryForm", "photoViewer")}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
     >
-      <div className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl">
+      <div
+        ref={dialogRef}
+        className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-lg bg-white shadow-xl"
+      >
         <div className="flex items-center justify-between gap-3 border-b p-3">
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold">
@@ -107,6 +170,7 @@ export function PhotoViewerDialog({
               <Download className="size-4" aria-hidden="true" />
             </Button>
             <Button
+              ref={closeButtonRef}
               type="button"
               variant="ghost"
               size="icon"

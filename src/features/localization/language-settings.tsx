@@ -28,21 +28,39 @@ export function LanguageSettings() {
   return (
     <section className="rounded-lg border bg-white p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        <Languages className="mt-0.5 size-5 text-muted-foreground" aria-hidden="true" />
+        <Languages
+          className="mt-0.5 size-5 text-muted-foreground"
+          aria-hidden="true"
+        />
         <div className="min-w-0 flex-1">
           <label htmlFor="language" className="font-semibold">
             {t("settings", "language")}
           </label>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">{t("settings", "languageHint")}</p>
-          <select id="language" value={locale} onChange={(event) => handleChange(event.target.value as Locale)} className={`${selectClassName} mt-4 w-full sm:w-64`}>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {t("settings", "languageHint")}
+          </p>
+          <select
+            id="language"
+            value={locale}
+            onChange={(event) => handleChange(event.target.value as Locale)}
+            className={`${selectClassName} mt-4 w-full sm:w-64`}
+          >
             {localeOptions.map((option) => (
               <option key={option.code} value={option.code}>
                 {option.nativeName}
               </option>
             ))}
           </select>
-          {status === "saved" ? <p className="mt-2 text-sm text-emerald-700">{t("settings", "languageSaved")}</p> : null}
-          {status === "error" ? <p className="mt-2 text-sm text-amber-700">{t("settings", "languageSaveError")}</p> : null}
+          {status === "saved" ? (
+            <p role="status" className="mt-2 text-sm text-emerald-700">
+              {t("settings", "languageSaved")}
+            </p>
+          ) : null}
+          {status === "error" ? (
+            <p role="alert" className="mt-2 text-sm text-amber-700">
+              {t("settings", "languageSaveError")}
+            </p>
+          ) : null}
         </div>
       </div>
     </section>

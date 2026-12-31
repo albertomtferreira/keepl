@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { LoadState } from "@/components/ui/load-state";
@@ -22,7 +22,11 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { memoriesRepository } from "@/repositories/memories";
 import { peopleRepository } from "@/repositories/people";
-import { getGooglePhotosIntegrationStatus } from "@/services/google/photos";
+import {
+  getGooglePhotosIntegrationStatus,
+  getGooglePhotosSnapshot,
+  subscribeGooglePhotos,
+} from "@/services/google/photos";
 import type { Memory, Person } from "@/types";
 import { GooglePhotoThumbnail } from "./google-photo-thumbnail";
 import { formatMemoryDate, memoryPeopleNames } from "./memory-format";
@@ -40,6 +44,7 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [photoViewerIndex, setPhotoViewerIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  useSyncExternalStore(subscribeGooglePhotos, getGooglePhotosSnapshot, () => 0);
   const photosStatus = getGooglePhotosIntegrationStatus();
 
   useEffect(() => {
@@ -102,13 +107,6 @@ export function MemoryDetailClient({ memoryId }: { memoryId: string }) {
         retry={() => setAttempt((value) => value + 1)}
       />
     );
-  if (loading) {
-    return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
-        {t("memoryDetail", "loading")}
-      </div>
-    );
-  }
 
   if (!memory) {
     return (

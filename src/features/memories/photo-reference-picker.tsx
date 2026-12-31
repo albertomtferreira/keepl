@@ -153,12 +153,14 @@ export function PhotoReferencePicker({
           value={externalId}
           onChange={(event) => setExternalId(event.target.value)}
           className={inputClassName}
+          aria-label={t("memoryForm", "photosExternalId")}
           placeholder={t("memoryForm", "photosExternalId")}
         />
         <input
           value={url}
           onChange={(event) => setUrl(event.target.value)}
           className={inputClassName}
+          aria-label={t("memoryForm", "photosUrl")}
           placeholder={t("memoryForm", "photosUrl")}
         />
         <Button type="button" variant="secondary" onClick={addManualReference}>
@@ -170,10 +172,15 @@ export function PhotoReferencePicker({
         value={description}
         onChange={(event) => setDescription(event.target.value)}
         className={inputClassName}
+        aria-label={t("memoryForm", "photosDescription")}
         placeholder={t("memoryForm", "photosDescription")}
       />
 
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
 
       {photos.length ? (
         <div className="grid gap-2">

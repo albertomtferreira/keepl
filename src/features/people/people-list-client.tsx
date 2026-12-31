@@ -33,7 +33,7 @@ export function PeopleListClient() {
   const [partial, setPartial] = useState(false);
   const [loadedOwner, setLoadedOwner] = useState("");
   const mutation = useMutation();
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const searchParams = useSearchParams();
   const [people, setPeople] = useState<Person[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -96,7 +96,7 @@ export function PeopleListClient() {
   const visibleSource = view === "archived" ? archivedPeople : activePeople;
 
   const filteredPeople = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = normalizeSearchText(query);
 
     return visibleSource
       .filter((person) => {
@@ -115,12 +115,12 @@ export function PeopleListClient() {
           person.nickname,
         ]
           .filter(Boolean)
-          .some((value) => value?.toLowerCase().includes(needle));
+          .some((value) => normalizeSearchText(value).includes(needle));
       })
       .sort((first, second) =>
-        first.displayName.localeCompare(second.displayName),
+        first.displayName.localeCompare(second.displayName, locale),
       );
-  }, [groupId, visibleSource, query]);
+  }, [groupId, locale, visibleSource, query]);
 
   async function archivePerson(person: Person) {
     await mutation.run(async () => {
@@ -238,7 +238,10 @@ export function PeopleListClient() {
     <fieldset disabled={mutation.pending} className="min-w-0 space-y-4">
       <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
         <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -274,6 +277,7 @@ export function PeopleListClient() {
             <Button
               type="button"
               size="sm"
+              aria-pressed={view === "active"}
               variant={view === "active" ? "default" : "outline"}
               onClick={() => setView("active")}
             >
@@ -282,6 +286,7 @@ export function PeopleListClient() {
             <Button
               type="button"
               size="sm"
+              aria-pressed={view === "archived"}
               variant={view === "archived" ? "default" : "outline"}
               onClick={() => setView("archived")}
             >
@@ -296,6 +301,7 @@ export function PeopleListClient() {
             type="button"
             size="sm"
             variant="ghost"
+            aria-expanded={showGroups}
             onClick={() => {
               setShowGroups((current) => !current);
               setGroupError(null);
@@ -497,4 +503,12 @@ export function PeopleListClient() {
       <MutationError failed={mutation.failed} />
     </fieldset>
   );
+}
+
+function normalizeSearchText(value?: string) {
+  return (value ?? "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 }

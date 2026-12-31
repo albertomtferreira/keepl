@@ -2,7 +2,8 @@
   "app": {
     "settings": "Settings",
     "signOut": "Sign out",
-    "opening": "Opening Keepl"
+    "opening": "Opening Keepl",
+    "skipToContent": "Skip to main content"
   },
   "nav": {
     "home": "Home",
@@ -12,7 +13,9 @@
     "upcoming": "Upcoming",
     "add": "Add",
     "settings": "Settings",
-    "graph": "Graph"
+    "graph": "Graph",
+    "primaryNavigation": "Primary navigation",
+    "mobileNavigation": "Mobile navigation"
   },
   "common": {
     "back": "Back",
@@ -41,11 +44,11 @@
     "homeTitle": "Home",
     "homeDescription": "A quiet place for the people, dates, and memories worth keeping close.",
     "peopleTitle": "People",
-    "peopleDescription": "The people you want to remember, with profiles coming in the next phase.",
+    "peopleDescription": "The people you want to remember, with profiles, notes, dates, and relationships.",
     "newPersonTitle": "Add person",
     "newPersonDescription": "Start with the details you know. You can fill in the softer edges later.",
     "memoriesTitle": "Memories",
-    "memoriesDescription": "Shared moments will collect here, connected back to the people who were part of them.",
+    "memoriesDescription": "Shared moments collected here, connected back to the people who were part of them.",
     "newMemoryTitle": "Add memory",
     "newMemoryDescription": "Capture the moment, then connect it to the people who were part of it.",
     "searchTitle": "Search",
@@ -53,7 +56,7 @@
     "upcomingTitle": "Upcoming",
     "upcomingDescription": "Birthdays, anniversaries, reminders, and other important dates gathered by when they are next due.",
     "settingsTitle": "Settings",
-    "settingsDescription": "Account and integration boundaries are here early, without requesting extra Google permissions.",
+    "settingsDescription": "Manage your account, language, reminders, and optional Google integrations.",
     "graphTitle": "Relationship graph",
     "graphDescription": "See how your people connect, using only relationships you have already saved.",
     "exportImportTitle": "Export and import",
@@ -248,12 +251,15 @@
     "privacy": "Privacy",
     "data": "Data",
     "openDataTools": "Open data tools",
+    "openPrivacyPolicy": "Read privacy policy",
     "googleConnected": "Google account connected",
     "googleConnectedDetail": "Sign-in is connected. Contacts, Photos, and Calendar permissions remain separate.",
     "googleUnavailable": "Google sign-in unavailable",
     "googleUnavailableDetail": "No Google provider is attached to the current account.",
     "contactsPermission": "Google Contacts needs permission",
     "contactsPermissionDetail": "Connect explicitly to import selected contacts and review updates. Contact access is not requested during sign-in.",
+    "photosConnected": "Google Photos connected",
+    "photosConnectedDetail": "Keepl can launch the Google Photos picker. Selected photos are saved as references only.",
     "photosPermission": "Google Photos needs permission",
     "photosPermissionDetail": "Photo references are supported, but Google Photos access is intentionally separate from sign-in.",
     "connectPhotos": "Connect Photos",
@@ -266,7 +272,7 @@
     "notificationPermission": "Browser permission not requested",
     "notificationPermissionDetail": "Reminder notifications will ask only when notification features are enabled.",
     "progressivePermissions": "Progressive permissions",
-    "progressivePermissionsDetail": "Keepl only uses Google sign-in right now. Contacts, Photos, Calendar, and notification permissions are kept behind their own future connection steps.",
+    "progressivePermissionsDetail": "Google sign-in only handles authentication. Contacts and Photos require separate opt-in session connections, and Calendar or browser notifications remain separate.",
     "photosLocalDisconnect": "Disconnect clears Photos access in this Keepl session. It does not revoke Google permission or delete saved references. To revoke permission, use your Google Account settings. Reconnect after reloading Keepl."
   },
   "graphPage": {

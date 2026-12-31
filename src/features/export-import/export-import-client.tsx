@@ -581,17 +581,19 @@ export function ExportImportClient() {
       ) : null}
 
       {status === "exported" ? (
-        <p className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-emerald-700">
           {t("exportImportPage", "exportSuccess")}
         </p>
       ) : null}
       {status === "imported" ? (
-        <p className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-emerald-700">
           {t("exportImportPage", "importSuccess")}
         </p>
       ) : null}
       {status === "error" ? (
-        <p className="text-sm text-amber-700">{errorMessage}</p>
+        <p role="alert" className="text-sm text-amber-700">
+          {errorMessage}
+        </p>
       ) : null}
     </div>
   );

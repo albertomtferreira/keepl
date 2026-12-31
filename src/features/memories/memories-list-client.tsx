@@ -64,14 +64,17 @@ export function MemoriesListClient() {
   }, [t, user, attempt]);
 
   const filteredMemories = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = normalizeSearchText(query);
 
     if (!needle) {
       return memories;
     }
 
     const peopleById = new Map(
-      people.map((person) => [person.id, person.displayName.toLowerCase()]),
+      people.map((person) => [
+        person.id,
+        normalizeSearchText(person.displayName),
+      ]),
     );
 
     return memories.filter((memory) =>
@@ -83,7 +86,7 @@ export function MemoriesListClient() {
         ...memory.peopleIds.map((id) => peopleById.get(id)),
       ]
         .filter(Boolean)
-        .some((value) => value?.toLowerCase().includes(needle)),
+        .some((value) => normalizeSearchText(value).includes(needle)),
     );
   }, [memories, people, query]);
 
@@ -100,7 +103,10 @@ export function MemoriesListClient() {
     <div className="space-y-4">
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
         <label className="relative block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -117,17 +123,7 @@ export function MemoriesListClient() {
         </Button>
       </div>
 
-      {error ? (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-
-      {loading ? (
-        <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
-          {t("memoriesPage", "loading")}
-        </div>
-      ) : filteredMemories.length ? (
+      {filteredMemories.length ? (
         <div className="grid gap-3">
           {filteredMemories.map((memory) => (
             <MemoryCard key={memory.id} memory={memory} people={people} />
@@ -155,4 +151,12 @@ export function MemoriesListClient() {
       )}
     </div>
   );
+}
+
+function normalizeSearchText(value?: string) {
+  return (value ?? "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
 }

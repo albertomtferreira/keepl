@@ -42,7 +42,7 @@ type SettingsSection = {
   title: string;
   icon: LucideIcon;
   status: GoogleIntegrationStatus;
-  action?: "data" | "photos" | "contacts";
+  action?: "data" | "photos" | "contacts" | "privacy";
 };
 
 const neutralStatus: GoogleIntegrationStatus = {
@@ -107,6 +107,18 @@ export function SettingsClient() {
     label: t("common", "notConnected"),
     detail: t("settings", "neutralDetail"),
   };
+  const localizedPhotosStatus: GoogleIntegrationStatus =
+    photosStatus.state === "connected"
+      ? {
+          state: "connected",
+          label: t("settings", "photosConnected"),
+          detail: t("settings", "photosConnectedDetail"),
+        }
+      : localizePermissionStatus(
+          photosStatus,
+          t("settings", "photosPermission"),
+          t("settings", "photosPermissionDetail"),
+        );
 
   const sections: SettingsSection[] = [
     {
@@ -133,11 +145,7 @@ export function SettingsClient() {
     {
       title: t("settings", "photos"),
       icon: Camera,
-      status: localizePermissionStatus(
-        photosStatus,
-        t("settings", "photosPermission"),
-        t("settings", "photosPermissionDetail"),
-      ),
+      status: localizedPhotosStatus,
       action: "photos",
     },
     {
@@ -161,6 +169,7 @@ export function SettingsClient() {
       title: t("settings", "privacy"),
       icon: LockKeyhole,
       status: localizedNeutralStatus,
+      action: "privacy",
     },
     {
       title: t("settings", "data"),
@@ -224,12 +233,6 @@ export function SettingsClient() {
 
       <LanguageSettings />
       <ReminderSettingsPanel />
-      <Link
-        href="/privacy"
-        className="inline-block text-sm underline underline-offset-4"
-      >
-        {t("privacy", "title")}
-      </Link>
       <LifecycleReview key={user?.uid} />
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -333,6 +336,11 @@ function IntegrationCard({
           <Link href="/export">{t("settings", "openDataTools")}</Link>
         </Button>
       ) : null}
+      {section.action === "privacy" ? (
+        <Button asChild variant="outline" size="sm" className="mt-4">
+          <Link href="/privacy">{t("settings", "openPrivacyPolicy")}</Link>
+        </Button>
+      ) : null}
       {section.action === "contacts" ? (
         <Button asChild variant="outline" size="sm" className="mt-4">
           <Link href="/contacts">{t("contactsSync", "manage")}</Link>
@@ -366,7 +374,9 @@ function IntegrationCard({
             </Button>
           )}
           {photosError ? (
-            <p className="basis-full text-sm text-destructive">{photosError}</p>
+            <p role="alert" className="basis-full text-sm text-destructive">
+              {photosError}
+            </p>
           ) : null}
         </div>
       ) : null}
