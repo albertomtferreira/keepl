@@ -10,6 +10,7 @@ import { LoadState } from "@/components/ui/load-state";
 import { ReadFailure, settleReads } from "@/lib/async/settle";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
+import { normalizeSearchText } from "@/lib/text/normalize";
 import { memoriesRepository } from "@/repositories/memories";
 import { peopleRepository } from "@/repositories/people";
 import type { Memory, Person } from "@/types";
@@ -151,12 +152,4 @@ export function MemoriesListClient() {
       )}
     </div>
   );
-}
-
-function normalizeSearchText(value?: string) {
-  return (value ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
 }

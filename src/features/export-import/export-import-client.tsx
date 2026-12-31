@@ -14,6 +14,7 @@ import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
+import { normalizeSearchText } from "@/lib/text/normalize";
 import {
   exportKeeplData,
   getExportCollections,
@@ -112,7 +113,7 @@ export function ExportImportClient() {
     );
   }, [preview, selectedIdSets]);
 
-  const normalizedFilter = normalizeFilterText(previewQuery);
+  const normalizedFilter = normalizeSearchText(previewQuery);
 
   async function handleExport() {
     if (!user) {
@@ -265,7 +266,7 @@ export function ExportImportClient() {
       const records = preview ? preview.exportData.collections[collection] : [];
       result[collection] = normalizedFilter
         ? records.filter((record) =>
-            normalizeFilterText(
+            normalizeSearchText(
               `${getRecordLabel(record)} ${record.id}`,
             ).includes(normalizedFilter),
           )
@@ -603,14 +604,6 @@ function getRecordLabel(record: Record<string, unknown>): string {
   return String(
     record.displayName ?? record.name ?? record.title ?? record.id ?? "",
   );
-}
-
-function normalizeFilterText(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
 }
 
 function buildDefaultSelection(preview: ImportPreview): ImportSelection {

@@ -22,6 +22,7 @@ import { LoadState } from "@/components/ui/load-state";
 import { ReadFailure, settleReads } from "@/lib/async/settle";
 import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
+import { normalizeSearchText } from "@/lib/text/normalize";
 import { groupsRepository } from "@/repositories/groups";
 import { peopleRepository } from "@/repositories/people";
 import type { Group, Person } from "@/types";
@@ -503,12 +504,4 @@ export function PeopleListClient() {
       <MutationError failed={mutation.failed} />
     </fieldset>
   );
-}
-
-function normalizeSearchText(value?: string) {
-  return (value ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
 }

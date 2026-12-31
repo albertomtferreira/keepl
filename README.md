@@ -47,7 +47,7 @@ npm run format:check  # Check formatting
 
 ## Environment
 
-Only public Firebase client configuration variables are documented in
+Public Firebase client configuration and optional settings (`NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL`, `ALLOWED_DEV_ORIGINS`) are documented in
 `.env.example`. Do not commit `.env.local` or any secret values.
 
 ## Verification and beta rollout

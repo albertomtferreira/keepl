@@ -2,6 +2,7 @@ import { createTranslator, type Translator } from "@/lib/i18n/translate";
 import { differenceInCalendarDays } from "date-fns";
 
 import { getNextAnnualOccurrence } from "@/lib/dates/flexible-date";
+import { normalizeSearchText } from "@/lib/text/normalize";
 import type {
   Group,
   ImportantDate,
@@ -148,7 +149,7 @@ function buildHaystack(fields: RawSearchField[]): NormalizedField[] {
   const seen = new Set<string>();
 
   for (const field of fields) {
-    const value = normalize(field.value);
+    const value = normalizeSearchText(field.value);
     if (!value) {
       continue;
     }
@@ -414,13 +415,5 @@ function scoreField(value: string, term: string, weight: number) {
 }
 
 function tokenize(query: string) {
-  return normalize(query).split(/\s+/).filter(Boolean);
-}
-
-function normalize(value?: string) {
-  return (value ?? "")
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
+  return normalizeSearchText(query).split(/\s+/).filter(Boolean);
 }

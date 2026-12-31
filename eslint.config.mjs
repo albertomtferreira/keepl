@@ -15,7 +15,10 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "test-results/**",
     "playwright-report/**",
+    "public/sw.js",
+    "public/workbox-*.js",
     "public/worker-*.js",
+    "public/fallback-*.js",
   ]),
 ]);
 

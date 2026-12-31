@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normalizeSearchText } from "@/lib/text/normalize";
 import type { Person } from "@/types/person";
 
 export const contactFields = [
@@ -146,13 +147,7 @@ export function matchingPeople(contact: GoogleContact, people: Person[]) {
   );
 }
 export function filterGoogleContacts(contacts: GoogleContact[], query: string) {
-  const normalize = (value?: string) =>
-    (value ?? "")
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .trim();
-  const needle = normalize(query);
+  const needle = normalizeSearchText(query);
   if (!needle) return contacts;
   return contacts.filter((contact) => {
     const fields = [
@@ -162,7 +157,7 @@ export function filterGoogleContacts(contacts: GoogleContact[], query: string) {
       ...(contact.values.emails ?? []).map((entry) => entry.value),
       ...(contact.values.phoneNumbers ?? []).map((entry) => entry.value),
     ];
-    return fields.some((field) => normalize(field).includes(needle));
+    return fields.some((field) => normalizeSearchText(field).includes(needle));
   });
 }
 
