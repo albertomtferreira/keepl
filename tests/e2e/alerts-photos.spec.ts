@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { addPerson, signIn } from "./helpers";
+import { addPerson, signIn, signOut } from "./helpers";
 
 const documents =
   "http://127.0.0.1:8080/v1/projects/demo-keepl/databases/(default)/documents";
@@ -215,11 +215,8 @@ test.describe("photos", () => {
     const files = Object.values(JSON.parse(file).photoFiles);
     expect(files).toEqual([image.toString("base64")]);
 
-    await page.goto("/login");
-    await context.clearCookies();
-    await page.evaluate(() =>
-      indexedDB.deleteDatabase("firebaseLocalStorageDb"),
-    );
+    await signOut(page);
+    await expect(page).toHaveURL(/\/login/);
     await page.goto("/login");
     await signIn(page, `restore-${Date.now()}`);
     await page.goto("/export");
