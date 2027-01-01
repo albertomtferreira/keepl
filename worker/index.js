@@ -44,7 +44,8 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(message.title || "Keepl", {
       body: message.body || "",
       icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      // Android draws only the shape of this one, so it must be transparent.
+      badge: "/badge-96.png",
       tag: message.tag || "keepl",
       data: { url: message.url },
     }),

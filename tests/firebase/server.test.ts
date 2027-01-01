@@ -115,6 +115,41 @@ it("sends a due birthday once, in the owner's time and language", async () => {
   assert.equal((await adminDb().collection("notifications").get()).size, 1);
 });
 
+it("sends a New Year's Day birthday through a night of regular runs", async () => {
+  const [, second] = defaultReminderSettings.birthday;
+  await adminDb()
+    .collection("users")
+    .doc("alice")
+    .set({
+      ownerId: "alice",
+      timezone: "Europe/London",
+      reminderSettings: {
+        ...defaultReminderSettings,
+        birthday: [{ enabled: true, daysBefore: 0, time: "07:45" }, second],
+      },
+    });
+  await adminDb()
+    .collection("people")
+    .doc("test")
+    .set({
+      ownerId: "alice",
+      displayName: "Test",
+      birthday: { precision: "month-day", month: 1, day: 1 },
+    });
+  await saveSubscription("alice", device("phone"));
+  const start = Date.parse("2026-12-31T23:00:00Z");
+  await adminDb()
+    .collection("reminderRuns")
+    .doc("alice")
+    .set({ lastRunAt: Timestamp.fromMillis(start) });
+  const sentAt: string[] = [];
+  for (let run = 1; run <= 40; run += 1) {
+    const now = new Date(start + run * 15 * 60_000);
+    await runReminders(now, async () => sentAt.push(now.toISOString()));
+  }
+  assert.deepEqual(sentAt, ["2027-01-01T07:45:00.000Z"]);
+});
+
 it("moves a device between accounts and drops dead devices", async () => {
   await seedBirthday("alice");
   await saveSubscription("alice", device("shared"));
