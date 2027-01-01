@@ -38,7 +38,7 @@ export function LoginClient() {
   }
 
   return (
-    <main className="min-h-dvh bg-[#fbfaf7] text-foreground">
+    <main className="min-h-dvh bg-background text-foreground">
       <section className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-6 py-8 sm:px-10 lg:px-12">
         <header className="flex items-center justify-between">
           <div className="text-lg font-semibold tracking-normal">Keepl</div>
@@ -74,7 +74,7 @@ export function LoginClient() {
             </Button>
           </div>
 
-          <div className="rounded-lg border bg-white p-6 shadow-sm">
+          <div className="rounded-lg border bg-card p-6 shadow-sm">
             <HeartHandshake
               className="mb-5 size-6 text-primary"
               aria-hidden="true"

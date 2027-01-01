@@ -8,7 +8,9 @@ import type { Entity } from "@/types";
 
 export type FirestoreEntityData<T extends Entity> = Omit<T, "id">;
 
-export function createFirestoreConverter<T extends Entity>(): FirestoreDataConverter<T> {
+export function createFirestoreConverter<
+  T extends Entity,
+>(): FirestoreDataConverter<T> {
   return {
     toFirestore(entity: T) {
       const { id, ...data } = entity;

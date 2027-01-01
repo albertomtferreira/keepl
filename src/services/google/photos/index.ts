@@ -1,214 +1,230 @@
+"use client";
+
 import { Timestamp } from "firebase/firestore";
 
-import type { GoogleIntegrationStatus } from "@/services/google/integration-status";
+import { ApiError, apiJson } from "@/services/api/client";
 import type { PhotoReference } from "@/types";
 
-export const googlePhotosPickerScope =
-  "https://www.googleapis.com/auth/photospicker.mediaitems.readonly";
+export type GooglePhotosState =
+  "loading" | "connected" | "permission-required" | "not-configured" | "error";
 
+const pickerApi = "/api/google/photos/picker";
+
+// The connection itself lives on the server. This only mirrors its status.
 let accountId: string | null = null;
-let credential: {
-  accessToken: string;
-  ownerId: string;
-  expiresAt: number;
-} | null = null;
-let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-let revision = 0;
-const objectUrls = new Set<string>();
+let state: GooglePhotosState = "loading";
+let request = 0;
 const listeners = new Set<() => void>();
+
 export function subscribeGooglePhotos(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
+
+export const getGooglePhotosState = () => state;
+
+function setState(next: GooglePhotosState) {
+  if (state === next) return;
+  state = next;
+  listeners.forEach((listener) => listener());
+}
+
 export function setGooglePhotosAccount(ownerId: string | null) {
-  if (ownerId !== accountId) {
-    clearGooglePhotosAccess();
-    accountId = ownerId;
+  if (ownerId === accountId) return;
+  accountId = ownerId;
+  request += 1;
+  setState("loading");
+}
+
+export async function refreshGooglePhotosState() {
+  const current = ++request;
+  try {
+    const result = await apiJson<{ state: GooglePhotosState }>(
+      "/api/google/photos/connection",
+    );
+    if (current === request) setState(result.state);
+  } catch {
+    // Keep a known answer: being offline does not disconnect Google Photos.
+    if (current === request && state === "loading") setState("error");
   }
-  if (typeof window !== "undefined") {
-    try {
-      window.sessionStorage.removeItem("keepl.googlePhotos.accessToken");
-    } catch {
-      /* Storage may be disabled; credentials are never read from it. */
+  return state;
+}
+
+/** Leaves Keepl for Google's permission page and returns to Settings. */
+export async function connectGooglePhotos() {
+  const { url } = await startConsent(false);
+  window.location.assign(url);
+}
+
+/** Keeps the current page open, so an unfinished memory is not lost. */
+export async function connectGooglePhotosInPopup() {
+  const popup = openPopup();
+  try {
+    const { url } = await startConsent(true);
+    popup.location.replace(url);
+    const deadline = Date.now() + 10 * 60_000;
+    while (Date.now() < deadline) {
+      await wait(1500);
+      const closed = popup.closed;
+      if ((await refreshGooglePhotosState()) === "connected") return;
+      if (closed) break;
     }
+    throw new Error("permission-required");
+  } finally {
+    popup.close();
   }
 }
-export function getGooglePhotosSnapshot() {
-  return revision;
-}
-const pickerApiBaseUrl = "/api/google/photos/picker";
 
-export function getGooglePhotosIntegrationStatus(): GoogleIntegrationStatus {
-  if (hasGooglePhotosAccessToken()) {
-    return {
-      state: "connected",
-      label: "Google Photos connected",
-      detail:
-        "Keepl can launch the Google Photos picker. Selected photos are saved as references only.",
-    };
-  }
-
-  return {
-    state: "permission-required",
-    label: "Google Photos needs permission",
-    detail:
-      "Photo references are supported, but Google Photos access is intentionally separate from sign-in.",
-  };
+export async function disconnectGooglePhotos() {
+  await apiJson("/api/google/photos/connection", "DELETE");
+  request += 1;
+  setState("permission-required");
 }
 
-export type GooglePhotosPickerMedia = {
-  id: string;
-  baseUrl?: string;
-  mimeType?: string;
-  filename?: string;
-  description?: string;
-  mediaMetadata?: {
-    creationTime?: string;
-  };
-  productUrl?: string;
-};
+function startConsent(popup: boolean) {
+  return apiJson<{ url: string }>("/api/google/photos/connection", "POST", {
+    popup,
+  });
+}
 
-export type GooglePhotosPickerResult = {
-  mediaItems: GooglePhotosPickerMedia[];
-};
-
-export type GooglePhotosAccess = {
-  accessToken: string;
-};
+function openPopup() {
+  const popup = window.open(
+    "about:blank",
+    "_blank",
+    "popup,width=960,height=720",
+  );
+  if (!popup) throw new Error("popup-blocked");
+  return popup;
+}
 
 type PickingSession = {
   id: string;
   pickerUri: string;
   mediaItemsSet?: boolean;
-  pollingConfig?: {
-    pollInterval?: string;
-    timeoutIn?: string;
-  };
+  pollingConfig?: { pollInterval?: string; timeoutIn?: string };
 };
 
-type PickedMediaItem = {
+export type PickedMediaItem = {
   id: string;
   createTime?: string;
   type?: "TYPE_UNSPECIFIED" | "PHOTO" | "VIDEO";
-  mediaFile?: {
-    baseUrl?: string;
-    mimeType?: string;
-    filename?: string;
-  };
+  mediaFile?: { baseUrl?: string; mimeType?: string; filename?: string };
 };
 
-type PickedMediaItemsResponse = {
-  mediaItems?: PickedMediaItem[];
-  nextPageToken?: string;
-};
+export type PickResult = { photos: PhotoReference[]; failed: number };
 
-export function saveGooglePhotosAccess(
-  access: GooglePhotosAccess & { ownerId: string; expiresAt: number },
-) {
-  if (
-    !accountId ||
-    access.ownerId !== accountId ||
-    access.expiresAt <= Date.now()
-  )
-    throw new Error("permission-required");
-  clearGooglePhotosAccess();
-  credential = access;
-  expiryTimer = setTimeout(
-    clearGooglePhotosAccess,
-    access.expiresAt - Date.now(),
-  );
-  revision += 1;
-  listeners.forEach((listener) => listener());
-}
-
-export function clearGooglePhotosAccess() {
-  credential = null;
-  clearTimeout(expiryTimer);
-  objectUrls.forEach((url) => URL.revokeObjectURL(url));
-  objectUrls.clear();
-  revision += 1;
-  listeners.forEach((listener) => listener());
-}
-
-export function hasGooglePhotosAccessToken() {
-  return Boolean(getGooglePhotosAccessToken());
-}
-
-export function isGooglePhotosPickerAvailable() {
-  return hasGooglePhotosAccessToken();
-}
-
-export async function fetchGooglePhotoObjectUrl(mediaUrl: string) {
-  const current = credential;
-  const blob = await fetchGooglePhotoBlob(mediaUrl);
-  if (!current || credential !== current)
-    throw new Error("permission-required");
-  const url = URL.createObjectURL(blob);
-  objectUrls.add(url);
-  return url;
-}
-
-export function releaseGooglePhotoObjectUrl(url: string) {
-  objectUrls.delete(url);
-  URL.revokeObjectURL(url);
-}
-
-export function getGooglePhotoDownloadUrl(photo: PhotoReference) {
-  if (photo.url) {
-    return withGooglePhotosDownloadParameter(photo.url);
-  }
-
-  return photo.thumbnailUrl;
-}
-
-export async function fetchGooglePhotoBlob(mediaUrl: string) {
-  const currentCredential = credential;
-  const accessToken = getGooglePhotosAccessToken();
-
-  if (!accessToken) {
-    throw new Error("Google Photos needs permission.");
-  }
-
-  const response = await fetch(`${pickerApiBaseUrl}/media`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    cache: "no-store",
-    body: JSON.stringify({ mediaUrl }),
-  });
-
-  if (!response.ok) {
+/** Lets the owner pick photos, then saves a private copy of each one. */
+export async function pickGooglePhotos(
+  onProgress: (done: number, total: number) => void = () => {},
+): Promise<PickResult> {
+  const popup = openPopup();
+  let session: PickingSession | undefined;
+  try {
+    session = await apiJson<PickingSession>(`${pickerApi}/sessions`, "POST");
+    const uri = new URL(session.pickerUri);
     if (
-      (response.status === 401 || response.status === 403) &&
-      credential === currentCredential
-    ) {
-      clearGooglePhotosAccess();
-    }
-
-    throw new Error(await getPickerErrorMessage(response));
+      uri.origin !== "https://photos.google.com" ||
+      uri.username ||
+      uri.password
+    )
+      throw new Error("invalid-picker");
+    popup.opener = null;
+    popup.location.replace(`${session.pickerUri}/autoclose`);
+    await waitForPickedMedia(session, popup);
+    popup.close();
+    return await savePickedMedia(await listPickedMedia(session.id), onProgress);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "permission-required")
+      setState("permission-required");
+    throw error;
+  } finally {
+    popup.close();
+    if (session)
+      await apiJson(`${pickerApi}/sessions/${session.id}`, "DELETE").catch(
+        () => undefined,
+      );
   }
-
-  const blob = await response.blob();
-  if (
-    getGooglePhotosAccessToken() !== accessToken ||
-    credential !== currentCredential
-  )
-    throw new Error("permission-required");
-  return blob;
 }
 
-export async function launchGooglePhotosPicker(): Promise<PhotoReference[]> {
-  const accessToken = getGooglePhotosAccessToken();
-
-  if (accessToken) {
-    return launchGooglePhotosPickerRestFlow(accessToken);
+async function waitForPickedMedia(session: PickingSession, popup: Window) {
+  const startedAt = Date.now();
+  let current = session;
+  while (!current.mediaItemsSet) {
+    const { pollInterval, timeoutIn } = current.pollingConfig ?? {};
+    if (Date.now() - startedAt > durationToMilliseconds(timeoutIn, 180_000))
+      throw new Error("picker-timeout");
+    const closed = popup.closed;
+    if (!closed) await wait(durationToMilliseconds(pollInterval, 3000));
+    current = await apiJson<PickingSession>(
+      `${pickerApi}/sessions/${session.id}`,
+    );
+    if (closed && !current.mediaItemsSet) throw new Error("picker-cancelled");
   }
+}
 
-  throw new Error("permission-required");
+async function listPickedMedia(sessionId: string) {
+  const items: PickedMediaItem[] = [];
+  let pageToken: string | undefined;
+  do {
+    const query = new URLSearchParams({ sessionId });
+    if (pageToken) query.set("pageToken", pageToken);
+    const page = await apiJson<{
+      mediaItems?: PickedMediaItem[];
+      nextPageToken?: string;
+    }>(`${pickerApi}/media-items?${query}`);
+    items.push(...(page.mediaItems ?? []));
+    pageToken = page.nextPageToken;
+  } while (pageToken);
+  return items;
+}
+
+async function savePickedMedia(
+  items: PickedMediaItem[],
+  onProgress: (done: number, total: number) => void,
+): Promise<PickResult> {
+  const saved: (PhotoReference | null)[] = items.map(() => null);
+  let next = 0;
+  let done = 0;
+  onProgress(0, items.length);
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      const item = items[index];
+      try {
+        const photoId = crypto.randomUUID();
+        await apiJson("/api/google/photos/import", "POST", {
+          mediaUrl: item.mediaFile?.baseUrl,
+          photoId,
+        });
+        saved[index] = toStoredPhotoReference(item, photoId);
+      } catch {
+        // One failed photo must not lose the others; the caller reports it.
+      }
+      onProgress(++done, items.length);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  const photos = saved.filter((photo) => photo !== null);
+  return { photos, failed: items.length - photos.length };
+}
+
+/** Google's own links expire within the hour, so they are not kept. */
+export function toStoredPhotoReference(
+  media: PickedMediaItem,
+  storedPhotoId: string,
+): PhotoReference {
+  return compactPhotoReference({
+    source: "google-photos",
+    externalId: media.id,
+    storedPhotoId,
+    description: media.mediaFile?.filename,
+    attribution: media.mediaFile?.mimeType ?? media.type,
+    capturedAt: media.createTime
+      ? Timestamp.fromDate(new Date(media.createTime))
+      : undefined,
+  });
 }
 
 export function createManualGooglePhotoReference(input: {
@@ -224,38 +240,6 @@ export function createManualGooglePhotoReference(input: {
     thumbnailUrl: input.thumbnailUrl?.trim() || input.url?.trim(),
     description: input.description?.trim(),
     providerStatus: "available",
-  });
-}
-
-export function toPhotoReference(
-  media: GooglePhotosPickerMedia,
-): PhotoReference {
-  return compactPhotoReference({
-    source: "google-photos",
-    externalId: media.id,
-    url: media.productUrl,
-    thumbnailUrl: media.baseUrl,
-    description: media.description || media.filename,
-    attribution: media.mimeType,
-    providerStatus: "available",
-  });
-}
-
-export function toPickedPhotoReference(media: PickedMediaItem): PhotoReference {
-  return compactPhotoReference({
-    source: "google-photos",
-    externalId: media.id,
-    thumbnailUrl: media.mediaFile?.baseUrl
-      ? `${media.mediaFile.baseUrl}=w640-h480`
-      : undefined,
-    url: media.mediaFile?.baseUrl,
-    description: media.mediaFile?.filename,
-    attribution: media.mediaFile?.mimeType ?? media.type,
-    capturedAt: media.createTime
-      ? Timestamp.fromDate(new Date(media.createTime))
-      : undefined,
-    providerStatus: "available",
-    lastCheckedAt: Timestamp.now(),
   });
 }
 
@@ -277,7 +261,7 @@ export function mergePhotoReferences(
     ),
     ...incoming,
   ].filter((photo) => {
-    const key = `${photo.source}:${photo.externalId ?? photo.url ?? photo.thumbnailUrl ?? photo.description ?? ""}`;
+    const key = `${photo.source}:${photo.externalId ?? photo.storedPhotoId ?? photo.url ?? photo.thumbnailUrl ?? photo.description ?? ""}`;
 
     if (seen.has(key)) {
       return false;
@@ -294,203 +278,6 @@ function compactPhotoReference(reference: PhotoReference): PhotoReference {
       ([, value]) => value !== undefined && value !== "",
     ),
   ) as PhotoReference;
-}
-
-function withGooglePhotosDownloadParameter(mediaUrl: string) {
-  return stripGooglePhotosTransform(mediaUrl) + "=d";
-}
-
-function stripGooglePhotosTransform(mediaUrl: string) {
-  return mediaUrl.replace(
-    /=(?:w\d+(?:-h\d+)?(?:-c)?|h\d+(?:-w\d+)?(?:-c)?|d|dv)$/,
-    "",
-  );
-}
-
-function getGooglePhotosAccessToken() {
-  if (
-    credential &&
-    (credential.ownerId !== accountId || credential.expiresAt <= Date.now())
-  )
-    clearGooglePhotosAccess();
-  return credential?.accessToken ?? null;
-}
-
-async function launchGooglePhotosPickerRestFlow(accessToken: string) {
-  const pickerWindow = window.open(
-    "about:blank",
-    "_blank",
-    "popup,width=960,height=720",
-  );
-  if (!pickerWindow) throw new Error("popup-blocked");
-  let session: PickingSession | undefined;
-  try {
-    session = await createPickerSession(accessToken);
-    const uri = new URL(session.pickerUri);
-    if (
-      uri.origin !== "https://photos.google.com" ||
-      uri.username ||
-      uri.password
-    )
-      throw new Error("invalid-picker");
-    pickerWindow.opener = null;
-    pickerWindow.location.replace(`${session.pickerUri}/autoclose`);
-    const completedSession = await waitForPickedMedia(
-      accessToken,
-      session,
-      pickerWindow,
-    );
-    return await listPickedMediaReferences(accessToken, completedSession.id);
-  } finally {
-    pickerWindow.close();
-    if (session)
-      await deletePickerSession(accessToken, session.id).catch(() => undefined);
-  }
-}
-
-async function createPickerSession(
-  accessToken: string,
-): Promise<PickingSession> {
-  return fetchPickerApi(`${pickerApiBaseUrl}/sessions`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-}
-
-async function getPickerSession(
-  accessToken: string,
-  sessionId: string,
-): Promise<PickingSession> {
-  const url = new URL(
-    `${pickerApiBaseUrl}/sessions/${sessionId}`,
-    window.location.origin,
-  );
-
-  return fetchPickerApi(url.toString(), {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-}
-
-async function deletePickerSession(accessToken: string, sessionId: string) {
-  await fetch(`${pickerApiBaseUrl}/sessions/${sessionId}`, {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
-}
-
-async function waitForPickedMedia(
-  accessToken: string,
-  session: PickingSession,
-  popup: Window,
-) {
-  const startedAt = Date.now();
-  let currentSession = session;
-
-  while (!currentSession.mediaItemsSet) {
-    const pollInterval = durationToMilliseconds(
-      currentSession.pollingConfig?.pollInterval,
-      3000,
-    );
-    const timeoutIn = durationToMilliseconds(
-      currentSession.pollingConfig?.timeoutIn,
-      180000,
-    );
-
-    if (Date.now() - startedAt > timeoutIn) {
-      throw new Error(
-        "Google Photos picker timed out before selection finished.",
-      );
-    }
-
-    if (popup.closed) {
-      currentSession = await getPickerSession(accessToken, session.id);
-      if (!currentSession.mediaItemsSet) throw new Error("picker-cancelled");
-      break;
-    }
-    if (getGooglePhotosAccessToken() !== accessToken)
-      throw new Error("permission-required");
-    await wait(pollInterval);
-    currentSession = await getPickerSession(accessToken, session.id);
-  }
-
-  return currentSession;
-}
-
-async function listPickedMediaReferences(
-  accessToken: string,
-  sessionId: string,
-) {
-  const photos: PhotoReference[] = [];
-  let pageToken: string | undefined;
-
-  do {
-    const url = new URL(
-      `${pickerApiBaseUrl}/media-items`,
-      window.location.origin,
-    );
-
-    url.searchParams.set("sessionId", sessionId);
-    url.searchParams.set("pageSize", "100");
-
-    if (pageToken) {
-      url.searchParams.set("pageToken", pageToken);
-    }
-
-    const response: PickedMediaItemsResponse = await fetchPickerApi(
-      url.toString(),
-      { headers: { Authorization: `Bearer ${accessToken}` } },
-    );
-    photos.push(...(response.mediaItems ?? []).map(toPickedPhotoReference));
-    pageToken = response.nextPageToken;
-  } while (pageToken);
-
-  return photos;
-}
-
-async function fetchPickerApi<T>(
-  url: string,
-  init: RequestInit = {},
-): Promise<T> {
-  const currentCredential = credential;
-  if (
-    new Headers(init.headers).get("Authorization") !==
-    `Bearer ${getGooglePhotosAccessToken()}`
-  )
-    throw new Error("permission-required");
-  const response = await fetch(url, {
-    ...init,
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
-  });
-
-  if (!response.ok) {
-    if (
-      (response.status === 401 || response.status === 403) &&
-      credential === currentCredential
-    ) {
-      clearGooglePhotosAccess();
-    }
-
-    throw new Error(await getPickerErrorMessage(response));
-  }
-
-  if (
-    new Headers(init.headers).get("Authorization") !==
-    `Bearer ${getGooglePhotosAccessToken()}`
-  )
-    throw new Error("permission-required");
-  const body = (await response.json()) as T;
-  if (credential !== currentCredential) throw new Error("permission-required");
-  return body;
-}
-
-async function getPickerErrorMessage(response: Response) {
-  return response.status === 401 || response.status === 403
-    ? "permission-required"
-    : "photos-request-failed";
 }
 
 function durationToMilliseconds(value: string | undefined, fallback: number) {

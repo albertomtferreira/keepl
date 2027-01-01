@@ -29,3 +29,7 @@ export async function addPerson(page: Page, name: string) {
   await expect(page).toHaveURL(/\/people\/[0-9a-f-]{36}$/);
   return new URL(page.url()).pathname;
 }
+export async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Account menu", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+}

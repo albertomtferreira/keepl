@@ -175,7 +175,7 @@ export function PersonProfileClient({ personId }: { personId: string }) {
 
   if (!person) {
     return (
-      <div className="rounded-lg border bg-white p-6">
+      <div className="rounded-lg border bg-card p-6">
         <h1 className="font-semibold">{t("personProfile", "notFound")}</h1>
         <Button asChild className="mt-4" variant="outline">
           <Link href="/people">{t("personProfile", "back")}</Link>
@@ -199,7 +199,7 @@ export function PersonProfileClient({ personId }: { personId: string }) {
         </Link>
       </Button>
 
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-center gap-4">
             <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-secondary text-xl font-semibold">
@@ -254,7 +254,7 @@ export function PersonProfileClient({ personId }: { personId: string }) {
       {person.archivedAt ? (
         <p
           role="status"
-          className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+          className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning"
         >
           {t("personProfile", "archivedBanner")}
         </p>
@@ -457,7 +457,7 @@ function ProfileSection({
     : Boolean(children);
 
   return (
-    <section className="rounded-lg border bg-white p-4 shadow-sm">
+    <section className="rounded-lg border bg-card p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 font-semibold">
           <Icon className="size-4 text-muted-foreground" aria-hidden="true" />

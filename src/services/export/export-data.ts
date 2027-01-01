@@ -8,6 +8,7 @@ import {
   relationshipsRepository,
   remindersRepository,
 } from "@/repositories";
+import { fetchStoredPhoto } from "@/services/photos/stored-photos";
 import { portableSchemas } from "@/services/import/import-schema";
 import {
   keeplExportSchemaVersion,
@@ -81,6 +82,42 @@ export async function exportKeeplData(
       ),
     },
   };
+}
+
+/** Adds saved photo copies. Reports how many could not be read. */
+export async function addPhotoFiles(
+  data: KeeplExportData,
+  fetchPhoto: (photoId: string) => Promise<Blob> = fetchStoredPhoto,
+): Promise<{ data: KeeplExportData; missing: number }> {
+  const photoFiles: Record<string, string> = {};
+  let missing = 0;
+  for (const photoId of collectStoredPhotoIds(data.collections)) {
+    try {
+      const bytes = new Uint8Array(
+        await (await fetchPhoto(photoId)).arrayBuffer(),
+      );
+      let text = "";
+      for (let start = 0; start < bytes.length; start += 0x8000)
+        text += String.fromCharCode(...bytes.subarray(start, start + 0x8000));
+      photoFiles[photoId] = btoa(text);
+    } catch {
+      missing += 1;
+    }
+  }
+  return { data: { ...data, photoFiles }, missing };
+}
+
+export function collectStoredPhotoIds(
+  collections: Partial<KeeplExportData["collections"]>,
+) {
+  type Photo = { storedPhotoId?: string } | undefined;
+  const photos = [
+    ...(collections.memories ?? []).flatMap(
+      (record) => (record.photos as Photo[] | undefined) ?? [],
+    ),
+    ...(collections.people ?? []).map((record) => record.photo as Photo),
+  ];
+  return new Set(photos.flatMap((photo) => photo?.storedPhotoId ?? []));
 }
 
 export function serializeKeeplExport(data: KeeplExportData) {

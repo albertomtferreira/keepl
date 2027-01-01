@@ -1,0 +1,16 @@
+.git
+.github
+.next
+.next-test
+node_modules
+.env*
+!.env.example
+tests
+docs
+test-results
+playwright-report
+*.log
+public/sw.js
+public/workbox-*.js
+public/worker-*.js
+public/fallback-*.js

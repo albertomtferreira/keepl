@@ -3,7 +3,12 @@
     "settings": "Definições",
     "signOut": "Terminar sessão",
     "opening": "A abrir o Keepl",
-    "skipToContent": "Saltar para o conteúdo principal"
+    "skipToContent": "Saltar para o conteúdo principal",
+    "account": "Menu da conta",
+    "theme": "Tema",
+    "themeLight": "Claro",
+    "themeDark": "Escuro",
+    "themeSystem": "Igual ao dispositivo"
   },
   "nav": {
     "home": "Início",
@@ -15,7 +20,8 @@
     "settings": "Definições",
     "graph": "Grafo",
     "primaryNavigation": "Navegação principal",
-    "mobileNavigation": "Navegação móvel"
+    "mobileNavigation": "Navegação móvel",
+    "notifications": "Notificações"
   },
   "common": {
     "tooLong": "Usa no máximo {max} caracteres",
@@ -68,7 +74,9 @@
     "contactsTitle": "Contactos Google",
     "contactsDescription": "Importe contactos selecionados e reveja atualizações do Google.",
     "privacyTitle": "Política de privacidade",
-    "privacyDescription": "Como o Keepl trata as suas informações."
+    "privacyDescription": "Como o Keepl trata as suas informações.",
+    "notificationsTitle": "Notificações",
+    "notificationsDescription": "Lembretes que o Keepl lhe enviou nos últimos 60 dias."
   },
   "home": {
     "people": "Pessoas",
@@ -146,12 +154,10 @@
     "searchPeople": "Pesquisar pessoas",
     "noPeopleFound": "Nenhuma pessoa encontrada.",
     "photos": "Fotografias",
-    "photosPermissionRequired": "O Google Photos precisa de permissão",
-    "photosHint": "O Keepl guarda referências e metadados, não ficheiros de fotografia.",
+    "photosPermissionRequired": "O Google Fotos não está ligado",
+    "photosHint": "O Keepl guarda uma cópia privada de cada foto que escolher.",
     "openPhotosPicker": "Abrir seletor",
     "photosPicking": "A aguardar seleção...",
-    "photosPickerUnavailable": "O seletor do Google Photos ainda não está disponível. Adiciona uma referência manualmente por agora.",
-    "photosPickerError": "Não foi possível concluir o fluxo do seletor do Google Photos.",
     "photosConnectError": "Não foi possível ligar o Google Photos.",
     "photosExternalId": "ID de media do Google Photos",
     "photosExternalIdRequired": "Adiciona primeiro um ID de media do Google Photos.",
@@ -160,8 +166,7 @@
     "addPhotoReference": "Adicionar referência",
     "removePhotoReference": "Remover referência de fotografia",
     "photoReference": "Referência de fotografia",
-    "photoReferenceSaved": "Referência guardada. As ligações do Google Photos podem expirar.",
-    "photoUnavailable": "Esta fotografia expirou ou está indisponível. Reabre o Google Photos para a atualizar.",
+    "photoReferenceSaved": "Guardada no Keepl",
     "expandPhoto": "Expandir fotografia",
     "photoViewer": "Visualizador de fotografias",
     "photoViewerCount": "{current} de {total}",
@@ -175,7 +180,13 @@
     "validationTitle": "O título é obrigatório",
     "validationStartDate": "A data de início é obrigatória",
     "validationEndDate": "A data de fim deve ser posterior à data de início",
-    "photosRecovery": "Volte a ligar o Google Photos se o acesso expirar. Se uma foto estiver indisponível, edite a memória, selecione-a novamente e guarde para atualizar a referência. Pode cancelar e tentar novamente; permita janelas pop-up se forem bloqueadas."
+    "photosSaving": "A guardar foto {current} de {total}...",
+    "photosSomeFailed": "Fotos não guardadas: {count}. Escolha-as novamente.",
+    "photosPickFailed": "Nenhuma foto foi adicionada. Permita janelas pop-up para o Keepl se a janela não abriu e tente novamente.",
+    "photoLinkOnly": "Apenas ligação, sem cópia guardada",
+    "photoNeedsRepick": "A ligação do Google a esta foto expirou. Edite a memória e escolha a foto novamente para guardar uma cópia.",
+    "photoLoadError": "Não foi possível carregar esta foto.",
+    "photoLoading": "A carregar foto..."
   },
   "searchPage": {
     "scopeAll": "Tudo",
@@ -263,9 +274,9 @@
     "contactsPermission": "O Google Contacts precisa de permissão",
     "contactsPermissionDetail": "Ligue explicitamente para importar contactos selecionados e rever atualizações. O acesso aos contactos não é pedido durante o início de sessão.",
     "photosConnected": "Google Photos ligado",
-    "photosConnectedDetail": "O Keepl pode abrir o seletor do Google Photos. As fotografias selecionadas são guardadas apenas como referências.",
-    "photosPermission": "O Google Photos precisa de permissão",
-    "photosPermissionDetail": "As referências de fotografias são suportadas, mas o acesso ao Google Photos é separado do início de sessão.",
+    "photosConnectedDetail": "A ligação mantém-se até a desligar. O Keepl guarda uma cópia privada de cada foto que escolher.",
+    "photosPermission": "O Google Fotos não está ligado",
+    "photosPermissionDetail": "Ligue uma vez para escolher fotos para as suas memórias. O Keepl só vê as fotos que escolher.",
     "connectPhotos": "Ligar Photos",
     "disconnectPhotos": "Desligar Photos",
     "connecting": "A ligar...",
@@ -273,11 +284,13 @@
     "neutralDetail": "Esta área está disponível nas definições sem qualquer ligação externa adicional.",
     "calendarPermission": "O Google Calendar precisa de permissão",
     "calendarPermissionDetail": "Os lembretes no calendário estão planeados, mas o acesso ao calendário não é pedido durante o início de sessão.",
-    "notificationPermission": "Permissão do navegador ainda não pedida",
-    "notificationPermissionDetail": "As notificações de lembretes só pedirão permissão quando esses recursos forem ativados.",
     "progressivePermissions": "Permissões progressivas",
-    "progressivePermissionsDetail": "O início de sessão Google trata apenas da autenticação. Contactos e Fotografias exigem ligações de sessão opcionais em separado, e o Calendário ou as notificações do navegador continuam separados.",
-    "photosLocalDisconnect": "Desligar limpa o acesso ao Photos nesta sessão do Keepl. Não revoga a permissão Google nem elimina referências guardadas. Para revogar a permissão, use as definições da sua Conta Google. Volte a ligar após recarregar o Keepl."
+    "progressivePermissionsDetail": "Iniciar sessão apenas o identifica. Contactos, Fotos e alertas são ativados separadamente, só quando quiser.",
+    "photosLocalDisconnect": "Ao desligar, as fotos já guardadas nas memórias mantêm-se. Para remover também a autorização do Keepl no Google, use as definições da Conta Google.",
+    "photosNotConfigured": "O Google Fotos ainda não está configurado neste servidor Keepl.",
+    "photosStatusError": "Não foi possível verificar a ligação ao Google Fotos.",
+    "photosChecking": "A verificar a ligação...",
+    "photosDisconnectError": "Não foi possível desligar o Google Fotos."
   },
   "graphPage": {
     "title": "Grafo de relações",
@@ -297,7 +310,7 @@
   "exportImportPage": {
     "importLimitError": "{collection}, registo {record}: “{field}” excede o limite de {max}. Reduz no ficheiro e tenta novamente. Nenhum registo foi gravado.",
     "exportTitle": "Exportar os teus dados",
-    "exportDescription": "Transfere um ficheiro JSON versionado com apenas os registos da tua conta Keepl.",
+    "exportDescription": "Transfira um ficheiro com os seus registos do Keepl, incluindo as fotos guardadas nas memórias.",
     "downloadJson": "Transferir JSON",
     "exporting": "A preparar exportação...",
     "exportSuccess": "Exportação transferida.",
@@ -332,7 +345,9 @@
     "showRecords": "Mostrar registos ({count})",
     "hideRecords": "Ocultar registos",
     "showMoreRecords": "Mostrar mais {count}",
-    "noMatchingRecords": "Nenhum registo corresponde ao filtro."
+    "noMatchingRecords": "Nenhum registo corresponde ao filtro.",
+    "exportPhotosMissing": "Exportação transferida. Fotos que não foi possível incluir: {count}.",
+    "photosInFile": "{count} fotos guardadas neste ficheiro. Só são restauradas as usadas pelos registos selecionados."
   },
   "personProfile": {
     "loading": "A carregar pessoa...",
@@ -552,11 +567,11 @@
     "useTitle": "Utilização das informações",
     "useBody": "Utilizamos estas informações para autenticar, guardar e apresentar registos, oferecer pesquisa e lembretes na aplicação e executar importações, exportações e atualizações solicitadas. Nesta versão, o Keepl não vende informações pessoais, não as utiliza para publicidade nem envia registos a serviços de IA.",
     "googleTitle": "Acesso opcional ao Google",
-    "googleBody": "O acesso aos contactos é apenas de leitura e é pedido separadamente do início de sessão. O Keepl lê contactos para exploração e guarda apenas contactos ou campos confirmados. As atualizações são iniciadas pelo utilizador e nunca alteram os contactos Google. O acesso ao Google Fotos permite selecionar conteúdos; o Keepl guarda referências e metadados. Os conteúdos selecionados podem passar pela aplicação para visualização ou transferência, mas não são carregados como ficheiros para o Firebase Storage. Os tokens de Contactos e Fotos ficam na memória durante a sessão, expiram e são excluídos das cópias de segurança.",
+    "googleBody": "O acesso aos contactos é apenas de leitura e é pedido separadamente do início de sessão. O Keepl lê contactos para exploração e guarda apenas contactos ou campos confirmados. As atualizações são iniciadas pelo utilizador e nunca alteram os contactos Google. O acesso ao Google Fotos abrange apenas os conteúdos selecionados. O Keepl guarda uma cópia privada de cada foto selecionada, ou uma imagem fixa no caso de vídeos, para que as memórias continuem a funcionar. Para manter a ligação, o Keepl guarda no servidor uma credencial encriptada do Google Fotos até a desligar. As credenciais dos Contactos ficam na memória durante a sessão. Nenhuma credencial é incluída nas cópias de segurança.",
     "storageTitle": "Armazenamento e fornecedores",
-    "storageBody": "O Firebase Authentication e o Cloud Firestore fornecem autenticação e armazenamento. A Vercel aloja a aplicação. Estes fornecedores tratam as informações necessárias aos seus serviços e podem recolher registos técnicos, incluindo endereços IP e detalhes de pedidos. Os dados podem ser tratados fora do seu país. Regras de acesso por conta protegem os registos; o Keepl não oferece atualmente encriptação ponta a ponta.",
+    "storageBody": "O Firebase Authentication, o Cloud Firestore e o Cloud Storage fornecem autenticação, base de dados e armazenamento de fotos. A Vercel ou o Google Cloud aloja a aplicação. Se ativar os alertas, estes são entregues pelo serviço de notificações do fabricante do navegador ou telemóvel, com o conteúdo encriptado. Estes fornecedores tratam as informações necessárias aos seus serviços e podem recolher registos técnicos, incluindo endereços IP e detalhes de pedidos. Os dados podem ser tratados fora do seu país. Regras de acesso por conta protegem os registos; o Keepl não oferece atualmente encriptação ponta a ponta.",
     "deviceTitle": "O seu dispositivo",
-    "deviceBody": "O Keepl utiliza armazenamento do navegador para autenticação e idioma, e um service worker guarda recursos da aplicação em cache. O service worker não guarda intencionalmente respostas pessoais das APIs. As cópias exportadas e os conteúdos transferidos permanecem no dispositivo até os remover.",
+    "deviceBody": "O Keepl utiliza armazenamento do navegador para autenticação, idioma, tema e preferências de lembretes, e um service worker guarda recursos da aplicação em cache e mostra alertas. Se ativar os alertas, o Keepl guarda o endereço de notificações deste dispositivo até os desativar ou terminar sessão. As horas dos lembretes e o fuso horário são guardados na sua conta. O service worker não guarda intencionalmente respostas pessoais das APIs. As cópias exportadas e os conteúdos transferidos permanecem no dispositivo até os remover.",
     "controlTitle": "As suas escolhas",
     "controlBody": "Pode editar ou eliminar registos e exportar dados nas ferramentas do Keepl. Desligar uma integração interrompe a utilização das credenciais da sessão, mas não elimina registos guardados. Pode revogar o acesso nas definições da Conta Google; isso pode afetar outras permissões concedidas ao Keepl. Contacte o responsável do projeto para pedir a eliminação da conta ou dos dados associados. Guarde informações de outras pessoas apenas com motivo adequado e autorização quando exigida.",
     "retentionTitle": "Conservação",
@@ -569,8 +584,8 @@
     "contactBody": "Para questões de privacidade ou pedidos de eliminação de dados, contacte o responsável do projeto Keepl em"
   },
   "dateReminders": {
-    "enabled": "Lembretes na aplicação ativos",
-    "settingsDetail": "Os lembretes na aplicação aparecem após a hora selecionada enquanto o Keepl está aberto. As definições aplicam-se a este navegador e conta.",
+    "enabled": "Os lembretes dentro do Keepl estão ativos",
+    "settingsDetail": "Os lembretes aparecem em Início e Próximos. Ative os alertas acima para também os receber neste dispositivo.",
     "title": "Lembretes de hoje",
     "description": "Lembretes de acordo com o horário selecionado."
   },
@@ -593,7 +608,7 @@
   },
   "reminderSettings": {
     "title": "Horários dos lembretes",
-    "detail": "Os lembretes na aplicação aparecem após a hora selecionada enquanto o Keepl está aberto. As definições aplicam-se a este navegador e conta.",
+    "detail": "Escolha quando quer ser lembrado. Estas horas aplicam-se à sua conta em todos os dispositivos.",
     "timezone": "Fuso horário: {timezone}",
     "first": "Primeiro lembrete",
     "second": "Segundo lembrete",
@@ -614,5 +629,34 @@
     "year": "Ano",
     "hint": "Deixe o ano desmarcado se for desconhecido.",
     "invalidDate": "Introduza uma data válida"
+  },
+  "notifications": {
+    "title": "Alertas no telemóvel e navegador",
+    "detail": "Receba lembretes neste dispositivo mesmo com o Keepl fechado. Ative em cada dispositivo separadamente.",
+    "on": "Ativas neste dispositivo",
+    "off": "Desativadas neste dispositivo",
+    "turnOn": "Ativar alertas",
+    "turnOff": "Desativar alertas",
+    "sendTest": "Enviar teste",
+    "testSent": "Teste enviado. Deve chegar dentro de segundos.",
+    "testFailed": "Não foi possível entregar o teste. Desative e volte a ativar os alertas e tente de novo.",
+    "blocked": "Os alertas estão bloqueados para o Keepl. Permita notificações nas definições do navegador ou telemóvel e volte aqui.",
+    "installFirst": "No iPhone e iPad, toque primeiro em Partilhar e depois em Adicionar ao ecrã principal. Abra o Keepl a partir daí para ativar os alertas.",
+    "unsupported": "Este navegador não suporta alertas.",
+    "notConfigured": "Os alertas ainda não estão configurados neste servidor Keepl.",
+    "error": "Não foi possível alterar os alertas neste dispositivo. Tente novamente.",
+    "testTitle": "Os alertas do Keepl estão a funcionar",
+    "testBody": "Vai receber os seus lembretes aqui.",
+    "empty": "Ainda não há notificações.",
+    "loadError": "Não foi possível carregar as notificações.",
+    "markAllRead": "Marcar tudo como lido",
+    "viewAll": "Ver tudo",
+    "unread": "Não lida",
+    "unreadCount": "Notificações, {count} não lidas",
+    "remove": "Eliminar notificação"
+  },
+  "photosConnected": {
+    "success": "O Google Fotos está ligado. Pode fechar esta janela.",
+    "failed": "O Google Fotos não foi ligado. Feche esta janela e tente novamente."
   }
 }

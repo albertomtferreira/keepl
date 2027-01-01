@@ -49,7 +49,7 @@ export function RelationshipGraphView({
 
   if (graph.nodes.length === 0) {
     return (
-      <div className="rounded-lg border bg-white p-5 text-sm text-muted-foreground">
+      <div className="rounded-lg border bg-card p-5 text-sm text-muted-foreground">
         {t("graphPage", "empty")}
       </div>
     );
@@ -83,7 +83,7 @@ export function RelationshipGraphView({
 
       <div
         className={cn(
-          "overflow-hidden rounded-lg border bg-white shadow-sm",
+          "overflow-hidden rounded-lg border bg-card shadow-sm",
           compact ? "p-3" : "p-4",
         )}
       >
@@ -167,8 +167,8 @@ export function RelationshipGraphView({
                     r={node.isFocus ? 35 : 29}
                     className={
                       node.isFocus
-                        ? "fill-[#e7f0dc] stroke-foreground"
-                        : "fill-[#f1ede4] stroke-border"
+                        ? "fill-accent stroke-foreground"
+                        : "fill-secondary stroke-border"
                     }
                     strokeWidth="2"
                   />
@@ -218,7 +218,7 @@ function FilterGroup({
   values: string[];
 }) {
   return (
-    <fieldset className="rounded-lg border bg-white p-4">
+    <fieldset className="rounded-lg border bg-card p-4">
       <legend className="sr-only">{label}</legend>
       <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
         <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -279,7 +279,7 @@ function RelationshipList({ graph }: { graph: RelationshipGraph }) {
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
 
   return (
-    <section className="rounded-lg border bg-white p-4 shadow-sm">
+    <section className="rounded-lg border bg-card p-4 shadow-sm">
       <h2 className="mb-3 text-sm font-semibold">
         {t("graphPage", "listTitle")}
       </h2>

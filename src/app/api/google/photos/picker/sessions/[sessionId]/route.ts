@@ -1,17 +1,18 @@
-import {
-  proxyPhotos,
-  proxyError,
-  validSessionId,
-} from "@/services/google/photos/proxy";
+import { pickerRequest, validSessionId } from "@/server/google-photos";
+import { handle, HttpError, requireUser } from "@/server/http";
+
 type Props = { params: Promise<{ sessionId: string }> };
-async function handle(request: Request, props: Props) {
-  const { sessionId } = await props.params;
-  if (!validSessionId(sessionId)) return proxyError(400);
-  return proxyPhotos(
-    request,
-    `https://photospicker.googleapis.com/v1/sessions/${sessionId}`,
-    { method: request.method },
-  );
+
+async function forward(request: Request, props: Props) {
+  return handle(async () => {
+    const ownerId = await requireUser(request);
+    const { sessionId } = await props.params;
+    if (!validSessionId(sessionId)) throw new HttpError(400, "invalid-request");
+    return pickerRequest(ownerId, `sessions/${sessionId}`, {
+      method: request.method,
+    });
+  });
 }
-export const GET = handle;
-export const DELETE = handle;
+
+export const GET = forward;
+export const DELETE = forward;

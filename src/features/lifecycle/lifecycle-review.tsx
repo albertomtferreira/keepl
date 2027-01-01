@@ -93,7 +93,7 @@ export function LifecycleReview({
     );
   }
   return (
-    <section className="space-y-3 rounded-lg border bg-white p-4">
+    <section className="space-y-3 rounded-lg border bg-card p-4">
       <h2 className="font-semibold">
         {t("lifecycle", target ? "deleteTitle" : "repairTitle")}
       </h2>

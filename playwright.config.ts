@@ -19,7 +19,11 @@ if (!testBuild)
 export default defineConfig({
   testDir: "./tests/e2e",
   projects: [
-    { name: "chromium-desktop", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "chromium-desktop",
+      // Full Chromium: the default headless shell always denies notifications.
+      use: { ...devices["Desktop Chrome"], channel: "chromium" },
+    },
     {
       name: "webkit-mobile",
       use: {
@@ -34,7 +38,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   timeout: 180000,
-  globalTimeout: 300000,
+  globalTimeout: 600000,
   expect: { timeout: 15000 },
   use: {
     actionTimeout: 10000,

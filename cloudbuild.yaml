@@ -1,0 +1,47 @@
+# Builds and deploys Keepl to Cloud Run. See docs/google-cloud-setup.md.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --tag=$_IMAGE:$BUILD_ID
+      - --build-arg=NEXT_PUBLIC_FIREBASE_API_KEY=$_FIREBASE_API_KEY
+      - --build-arg=NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=$PROJECT_ID.firebaseapp.com
+      - --build-arg=NEXT_PUBLIC_FIREBASE_PROJECT_ID=$PROJECT_ID
+      - --build-arg=NEXT_PUBLIC_FIREBASE_APP_ID=$_FIREBASE_APP_ID
+      - --build-arg=NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=$_FIREBASE_SENDER_ID
+      - --build-arg=NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=$_PHOTO_BUCKET
+      - --build-arg=NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL=$_PRIVACY_EMAIL
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args: [push, "$_IMAGE:$BUILD_ID"]
+  # Secrets and settings already on the service are kept by each deployment.
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - keepl
+      - --image=$_IMAGE:$BUILD_ID
+      - --region=$_REGION
+      - --service-account=keepl-run@$PROJECT_ID.iam.gserviceaccount.com
+      - --allow-unauthenticated
+      - --memory=512Mi
+      - --min-instances=0
+      - --max-instances=3
+      - --timeout=300
+      - --update-env-vars=APP_ORIGIN=$_APP_ORIGIN,PHOTO_STORAGE_BUCKET=$_PHOTO_BUCKET
+      - --update-secrets=VAPID_PUBLIC_KEY=keepl-vapid-public-key:latest,VAPID_PRIVATE_KEY=keepl-vapid-private-key:latest,CRON_SECRET=keepl-cron-secret:latest,GOOGLE_OAUTH_CLIENT_ID=keepl-google-client-id:latest,GOOGLE_OAUTH_CLIENT_SECRET=keepl-google-client-secret:latest,TOKEN_ENCRYPTION_KEY=keepl-token-encryption-key:latest
+substitutions:
+  _REGION: europe-west2
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/keepl/web
+  _FIREBASE_API_KEY: ""
+  _FIREBASE_APP_ID: ""
+  _FIREBASE_SENDER_ID: ""
+  _PHOTO_BUCKET: ""
+  _APP_ORIGIN: ""
+  _PRIVACY_EMAIL: ""
+options:
+  dynamicSubstitutions: true
+  logging: CLOUD_LOGGING_ONLY
+images: ["$_IMAGE:$BUILD_ID"]
+timeout: 1800s

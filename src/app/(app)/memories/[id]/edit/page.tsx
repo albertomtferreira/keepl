@@ -15,7 +15,7 @@ export default async function EditMemoryPage(props: EditMemoryPageProps) {
   return (
     <>
       <LocalizedPageHeader page="editMemory" />
-      <section className="rounded-lg border bg-white p-4 shadow-sm sm:p-6">
+      <section className="rounded-lg border bg-card p-4 shadow-sm sm:p-6">
         <MemoryEditClient memoryId={id} />
       </section>
     </>

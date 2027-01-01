@@ -10,13 +10,19 @@ describe("export serialization", () => {
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = "test-project";
     process.env.NEXT_PUBLIC_FIREBASE_APP_ID = "1:123:web:abc";
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID = "123";
-    const { serializeKeeplExport } = await import("@/services/export/export-data");
+    const { serializeKeeplExport } =
+      await import("@/services/export/export-data");
     const data: KeeplExportData = {
       schema: "keepl.export",
       version: keeplExportSchemaVersion,
       exportedAt: "2026-08-09T00:00:00.000Z",
       collections: {
-        people: [{ id: "person-1", createdAt: { __type: "timestamp", milliseconds: 1234 } }],
+        people: [
+          {
+            id: "person-1",
+            createdAt: { __type: "timestamp", milliseconds: 1234 },
+          },
+        ],
         groups: [],
         relationships: [],
         importantDates: [],

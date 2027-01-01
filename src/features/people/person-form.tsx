@@ -332,7 +332,7 @@ export function PersonForm({ person }: PersonFormProps) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <section className="space-y-3 rounded-lg border bg-white p-4">
+          <section className="space-y-3 rounded-lg border bg-card p-4">
             <h2 className="text-sm font-medium">{t("personForm", "phones")}</h2>
             {phoneNumbers.fields.map((field, index) => (
               <div
@@ -391,7 +391,7 @@ export function PersonForm({ person }: PersonFormProps) {
             </Button>
           </section>
 
-          <section className="space-y-3 rounded-lg border bg-white p-4">
+          <section className="space-y-3 rounded-lg border bg-card p-4">
             <h2 className="text-sm font-medium">{t("personForm", "emails")}</h2>
             {emails.fields.map((field, index) => (
               <div
@@ -451,7 +451,7 @@ export function PersonForm({ person }: PersonFormProps) {
 
         <section
           id="social-profiles"
-          className="scroll-mt-24 space-y-3 rounded-lg border bg-white p-4"
+          className="scroll-mt-24 space-y-3 rounded-lg border bg-card p-4"
           aria-labelledby="social-profiles-title"
         >
           <h2 id="social-profiles-title" className="text-sm font-medium">
@@ -552,7 +552,7 @@ export function PersonForm({ person }: PersonFormProps) {
           </Button>
         </section>
 
-        <div className="space-y-3 rounded-lg border bg-white p-4">
+        <div className="space-y-3 rounded-lg border bg-card p-4">
           <div>
             <h2 className="text-sm font-medium">{t("personForm", "groups")}</h2>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -638,7 +638,7 @@ export function PersonForm({ person }: PersonFormProps) {
 }
 
 const inputClassName =
-  "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
+  "h-10 w-full rounded-lg border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
 
 function Field({
   children,

@@ -7,13 +7,13 @@ export function ReminderSettingsPanel() {
   const { t } = useI18n();
   const { settings, save } = useReminderSettings();
   const [error, setError] = useState(false);
-  function update(
+  async function update(
     kind: (typeof reminderCategories)[number],
     index: number,
     patch: Partial<ReminderSettings["birthday"][number]>,
   ) {
     try {
-      save({
+      await save({
         ...settings,
         [kind]: settings[kind].map((rule, i) =>
           i === index ? { ...rule, ...patch } : rule,
@@ -25,7 +25,7 @@ export function ReminderSettingsPanel() {
     }
   }
   return (
-    <section className="space-y-4 rounded-lg border bg-white p-5 shadow-sm">
+    <section className="space-y-4 rounded-lg border bg-card p-5 shadow-sm">
       <h2 className="font-semibold">{t("reminderSettings", "title")}</h2>
       <p className="text-sm text-muted-foreground">
         {t("reminderSettings", "detail")}
@@ -50,7 +50,7 @@ export function ReminderSettingsPanel() {
                   type="checkbox"
                   checked={rule.enabled}
                   onChange={(e) =>
-                    update(kind, index, { enabled: e.target.checked })
+                    void update(kind, index, { enabled: e.target.checked })
                   }
                 />
                 {t("reminderSettings", "enabled")}
@@ -63,7 +63,7 @@ export function ReminderSettingsPanel() {
                   className="h-10 rounded-lg border px-3 text-sm"
                   value={rule.daysBefore}
                   onChange={(e) =>
-                    update(kind, index, {
+                    void update(kind, index, {
                       daysBefore: Number(e.target.value) as 0 | 1 | 3 | 7,
                     })
                   }
@@ -84,7 +84,7 @@ export function ReminderSettingsPanel() {
                   value={rule.time}
                   onChange={(e) => {
                     if (e.target.validity.valid && e.target.value)
-                      update(kind, index, { time: e.target.value });
+                      void update(kind, index, { time: e.target.value });
                   }}
                 />
               </label>

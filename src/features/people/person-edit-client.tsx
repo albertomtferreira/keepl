@@ -60,7 +60,7 @@ export function PersonEditClient({ personId }: { personId: string }) {
     );
   if (loading) {
     return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
+      <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         {t("personProfile", "loading")}
       </div>
     );
@@ -68,7 +68,7 @@ export function PersonEditClient({ personId }: { personId: string }) {
 
   if (!person) {
     return (
-      <div className="rounded-lg border bg-white p-6">
+      <div className="rounded-lg border bg-card p-6">
         <h1 className="font-semibold">{t("personProfile", "notFound")}</h1>
         <Button asChild className="mt-4" variant="outline">
           <Link href="/people">{t("personProfile", "back")}</Link>
@@ -85,7 +85,7 @@ export function PersonEditClient({ personId }: { personId: string }) {
           name: person.displayName,
         })}
       />
-      <section className="rounded-lg border bg-white p-4 shadow-sm sm:p-6">
+      <section className="rounded-lg border bg-card p-4 shadow-sm sm:p-6">
         <PersonForm person={person} />
       </section>
     </>

@@ -33,6 +33,7 @@ export const fieldLimits = {
 
 export const photoLimits = {
   externalId: 512,
+  storedPhotoId: 36,
   url: 8192,
   thumbnailUrl: 8192,
   description: 1000,

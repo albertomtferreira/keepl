@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth/auth-context";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { normalizeSearchText } from "@/lib/text/normalize";
 import {
+  addPhotoFiles,
   exportKeeplData,
   getExportCollections,
   serializeKeeplExport,
@@ -69,6 +70,7 @@ export function ExportImportClient() {
     "idle" | "exported" | "preview" | "imported" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [photosMissing, setPhotosMissing] = useState(0);
 
   const issues = useMemo(
     () => (preview ? getImportIssues(preview.exportData, selection) : []),
@@ -126,7 +128,10 @@ export function ExportImportClient() {
     setErrorMessage("");
 
     try {
-      const data = await exportKeeplData(user.uid);
+      const { data, missing } = await addPhotoFiles(
+        await exportKeeplData(user.uid),
+      );
+      setPhotosMissing(missing);
       const blob = new Blob([serializeKeeplExport(data)], {
         type: "application/json",
       });
@@ -305,7 +310,7 @@ export function ExportImportClient() {
 
   return (
     <div className="space-y-5">
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <Download
             className="mt-0.5 size-5 text-muted-foreground"
@@ -333,7 +338,7 @@ export function ExportImportClient() {
         </div>
       </section>
 
-      <section className="rounded-lg border bg-white p-5 shadow-sm">
+      <section className="rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex items-start gap-3">
           <Upload
             className="mt-0.5 size-5 text-muted-foreground"
@@ -346,7 +351,7 @@ export function ExportImportClient() {
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               {t("exportImportPage", "importDescription")}
             </p>
-            <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-lg border bg-white px-4 text-sm font-medium hover:bg-muted">
+            <label className="mt-4 inline-flex h-10 cursor-pointer items-center rounded-lg border bg-card px-4 text-sm font-medium hover:bg-muted">
               {t("exportImportPage", "chooseFile")}
               <input
                 type="file"
@@ -365,7 +370,7 @@ export function ExportImportClient() {
       </section>
 
       {preview ? (
-        <section className="rounded-lg border bg-white p-5 shadow-sm">
+        <section className="rounded-lg border bg-card p-5 shadow-sm">
           <h2 className="font-semibold">
             {t("exportImportPage", "previewTitle")}
           </h2>
@@ -373,6 +378,11 @@ export function ExportImportClient() {
             {t("exportImportPage", "previewDescription", {
               count: selectedCount,
             })}
+            {preview.exportData.photoFiles
+              ? ` ${t("exportImportPage", "photosInFile", {
+                  count: Object.keys(preview.exportData.photoFiles).length,
+                })}`
+              : null}
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {getExportCollections().map((collection) => {
@@ -426,7 +436,7 @@ export function ExportImportClient() {
                   onChange={(event) => setPreviewQuery(event.target.value)}
                   aria-label={t("exportImportPage", "filterRecords")}
                   placeholder={t("exportImportPage", "filterRecords")}
-                  className="h-10 w-full rounded-lg border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
+                  className="h-10 w-full rounded-lg border bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
                 />
               </label>
 
@@ -566,7 +576,7 @@ export function ExportImportClient() {
           ) : null}
 
           {issues.length > 0 ? (
-            <div role="alert" className="mt-4 text-sm text-amber-800">
+            <div role="alert" className="mt-4 text-sm text-warning">
               <p>{t("exportImportPage", "dependencies")}</p>
               <ul>
                 {issues.map((issue) => (
@@ -601,17 +611,21 @@ export function ExportImportClient() {
       ) : null}
 
       {status === "exported" ? (
-        <p role="status" className="text-sm text-emerald-700">
-          {t("exportImportPage", "exportSuccess")}
+        <p role="status" className="text-sm text-success">
+          {photosMissing
+            ? t("exportImportPage", "exportPhotosMissing", {
+                count: photosMissing,
+              })
+            : t("exportImportPage", "exportSuccess")}
         </p>
       ) : null}
       {status === "imported" ? (
-        <p role="status" className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-success">
           {t("exportImportPage", "importSuccess")}
         </p>
       ) : null}
       {status === "error" ? (
-        <p role="alert" className="text-sm text-amber-700">
+        <p role="alert" className="text-sm text-warning">
           {errorMessage}
         </p>
       ) : null}

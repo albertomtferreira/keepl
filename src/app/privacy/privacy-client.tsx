@@ -21,15 +21,15 @@ const contactEmail =
 export function PrivacyClient() {
   const { t, locale } = useI18n();
   return (
-    <main className="min-h-dvh bg-[#fbfaf7] px-5 py-10 text-foreground sm:px-8">
-      <article className="mx-auto max-w-3xl space-y-7 rounded-lg border bg-white p-6 shadow-sm sm:p-10">
+    <main className="min-h-dvh bg-background px-5 py-10 text-foreground sm:px-8">
+      <article className="mx-auto max-w-3xl space-y-7 rounded-lg border bg-card p-6 shadow-sm sm:p-10">
         <Link href="/" className="font-semibold underline underline-offset-4">
           Keepl
         </Link>
         <LocalizedPageHeader page="privacy" />
         <p className="text-sm text-muted-foreground">
           {t("privacy", "updated", {
-            date: formatDate(new Date("2026-10-25T00:00:00Z"), locale, {
+            date: formatDate(new Date("2026-12-31T00:00:00Z"), locale, {
               dateStyle: "long",
               timeZone: "UTC",
             }),

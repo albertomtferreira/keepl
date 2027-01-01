@@ -39,7 +39,7 @@ npm run typecheck     # Run TypeScript without emitting files
 npm test              # Run the automated test suite
 npm run build         # Create a production build
 npm run build:test    # Isolated production test build with fake Firebase config
-npm run test:rules    # Firestore emulator ownership/repository checks
+npm run test:rules    # Firestore and Storage emulator checks
 npm run test:e2e      # Chromium + mobile WebKit journeys, accessibility and PWA checks
 npm run format        # Format the project
 npm run format:check  # Check formatting
@@ -49,6 +49,8 @@ npm run format:check  # Check formatting
 
 Public Firebase client configuration and optional settings (`NEXT_PUBLIC_PRIVACY_CONTACT_EMAIL`, `ALLOWED_DEV_ORIGINS`) are documented in
 `.env.example`. Do not commit `.env.local` or any secret values.
+
+Phone alerts, the Google Photos connection and Cloud Run hosting need server settings and secrets: follow [docs/google-cloud-setup.md](docs/google-cloud-setup.md) before releasing.
 
 ## Verification and beta rollout
 
@@ -69,13 +71,13 @@ The browser suite starts its own production server and Firebase Auth/Firestore e
 Before releasing, deploy the checked-in Firestore rules/indexes to the explicitly selected project, wait for index readiness, then run the read-only deployment gate (requires Firebase CLI login and project access):
 
 ```bash
-npx firebase deploy --only firestore:rules,firestore:indexes --project YOUR_PROJECT_ID
+npx firebase deploy --only firestore:rules,firestore:indexes,storage --project YOUR_PROJECT_ID
 npm run verify:firebase -- YOUR_PROJECT_ID https://YOUR_BETA_HOST
 ```
 
 This gate checks authorized domains, Google sign-in enablement, exact deployed rules, index readiness, public routes, install assets and the service-worker policy version without printing credentials. It cannot verify Google's consent screen, actual Photos selection, an installed mobile app, or assistive technology.
 
-The PWA caches static assets and a generic offline page. Saved records and provider media are network-only; offline editing is unsupported. The canonical manifest is `/manifest.webmanifest`; older `/manifest.json` requests redirect to it. Android/iOS installation and real provider verification remain release gates until dated device/provider evidence is recorded in the [roadmap](docs/deferred-capabilities-plan.md). See the [assurance guide](docs/automated-assurance.md) for query budgets, commands and evidence scope.
+The PWA caches static assets and a generic offline page. Saved records and photos are network-only; offline editing is unsupported. The canonical manifest is `/manifest.webmanifest`; older `/manifest.json` requests redirect to it. Android/iOS installation and real provider verification remain release gates until dated device/provider evidence is recorded in the [roadmap](docs/deferred-capabilities-plan.md). See the [assurance guide](docs/automated-assurance.md) for query budgets, commands and evidence scope.
 
 ## Project Status and Roadmap
 

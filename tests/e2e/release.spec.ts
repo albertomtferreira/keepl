@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { signIn, addPerson } from "./helpers";
+import { signOut, signIn, addPerson } from "./helpers";
 import en from "../../src/lib/i18n/messages/en.json";
 import pt from "../../src/lib/i18n/messages/pt.json";
 import fr from "../../src/lib/i18n/messages/fr.json";
@@ -194,7 +194,7 @@ test("production worker retires legacy caches and isolates offline/sign-out/acco
   expect(cachedPaths).not.toContain(personPath);
   expect(cachedPaths.some((path) => path.startsWith("/api/"))).toBe(false);
   await context.setOffline(true);
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(
     page.getByRole("heading", { name: "OfflinePrivatePerson", exact: true }),
   ).toHaveCount(0);

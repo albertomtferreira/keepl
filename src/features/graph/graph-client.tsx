@@ -91,7 +91,7 @@ export function GraphClient() {
     );
   if (loading) {
     return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
+      <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         {t("graphPage", "loading")}
       </div>
     );
@@ -99,7 +99,7 @@ export function GraphClient() {
 
   if (loadError) {
     return (
-      <div className="rounded-lg border bg-white p-6 text-sm text-muted-foreground">
+      <div className="rounded-lg border bg-card p-6 text-sm text-muted-foreground">
         {t("graphPage", "loadError")}
       </div>
     );

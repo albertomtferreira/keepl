@@ -20,7 +20,7 @@ The application should feel personal, warm, mobile-first, and uncluttered. It sh
 - Use Tailwind CSS and shadcn/ui for UI foundations.
 - Use Firebase Authentication with Google Sign-In.
 - Use Firestore for application data.
-- Do not use Firebase Storage for personal photos.
+- Do not use Firebase Storage for personal photos. (Superseded 2026-12-31: see [the setup guide](google-cloud-setup.md).)
 - Prepare Google Photos and Google Contacts integration boundaries, but do not implement those integrations in the first foundation pass.
 - Use React Hook Form and Zod for forms and validation.
 - Use date-fns for date utilities.

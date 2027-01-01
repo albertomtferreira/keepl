@@ -1,5 +1,11 @@
 import { getPersonInitials } from "@/features/people/person-format";
-import type { Group, Person, Relationship, RelationshipGraph, RelationshipGraphFilters } from "@/types";
+import type {
+  Group,
+  Person,
+  Relationship,
+  RelationshipGraph,
+  RelationshipGraphFilters,
+} from "@/types";
 
 export function deriveRelationshipGraph(
   people: Person[],
@@ -14,23 +20,35 @@ export function deriveRelationshipGraph(
   const groupIds = new Set(options.filters?.groupIds ?? []);
 
   const validRelationships = relationships.filter((relationship) => {
-    if (!peopleById.has(relationship.fromPersonId) || !peopleById.has(relationship.toPersonId)) {
+    if (
+      !peopleById.has(relationship.fromPersonId) ||
+      !peopleById.has(relationship.toPersonId)
+    ) {
       return false;
     }
 
-    if (options.focusPersonId && relationship.fromPersonId !== options.focusPersonId && relationship.toPersonId !== options.focusPersonId) {
+    if (
+      options.focusPersonId &&
+      relationship.fromPersonId !== options.focusPersonId &&
+      relationship.toPersonId !== options.focusPersonId
+    ) {
       return false;
     }
 
-    if (relationshipTypes.size > 0 && !relationshipTypes.has(normalizeRelationshipType(relationship.label))) {
+    if (
+      relationshipTypes.size > 0 &&
+      !relationshipTypes.has(normalizeRelationshipType(relationship.label))
+    ) {
       return false;
     }
 
     if (groupIds.size > 0) {
       const fromPerson = peopleById.get(relationship.fromPersonId);
       const toPerson = peopleById.get(relationship.toPersonId);
-      const fromMatches = fromPerson?.groupIds?.some((groupId) => groupIds.has(groupId)) ?? false;
-      const toMatches = toPerson?.groupIds?.some((groupId) => groupIds.has(groupId)) ?? false;
+      const fromMatches =
+        fromPerson?.groupIds?.some((groupId) => groupIds.has(groupId)) ?? false;
+      const toMatches =
+        toPerson?.groupIds?.some((groupId) => groupIds.has(groupId)) ?? false;
 
       if (!fromMatches && !toMatches) {
         return false;
@@ -51,7 +69,11 @@ export function deriveRelationshipGraph(
     includedPersonIds.add(relationship.toPersonId);
   }
 
-  if (!options.focusPersonId && validRelationships.length === 0 && groupIds.size > 0) {
+  if (
+    !options.focusPersonId &&
+    validRelationships.length === 0 &&
+    groupIds.size > 0
+  ) {
     for (const person of people) {
       if (person.groupIds?.some((groupId) => groupIds.has(groupId))) {
         includedPersonIds.add(person.id);
@@ -62,7 +84,9 @@ export function deriveRelationshipGraph(
   const nodes = Array.from(includedPersonIds)
     .map((id) => peopleById.get(id))
     .filter((person): person is Person => Boolean(person))
-    .sort((first, second) => first.displayName.localeCompare(second.displayName))
+    .sort((first, second) =>
+      first.displayName.localeCompare(second.displayName),
+    )
     .map((person) => ({
       id: person.id,
       label: person.displayName,
@@ -73,7 +97,11 @@ export function deriveRelationshipGraph(
 
   const nodeIds = new Set(nodes.map((node) => node.id));
   const edges = validRelationships
-    .filter((relationship) => nodeIds.has(relationship.fromPersonId) && nodeIds.has(relationship.toPersonId))
+    .filter(
+      (relationship) =>
+        nodeIds.has(relationship.fromPersonId) &&
+        nodeIds.has(relationship.toPersonId),
+    )
     .map((relationship) => ({
       id: relationship.id,
       fromId: relationship.fromPersonId,
@@ -86,13 +114,21 @@ export function deriveRelationshipGraph(
 }
 
 export function getRelationshipTypeOptions(relationships: Relationship[]) {
-  return Array.from(new Set(relationships.map((relationship) => normalizeRelationshipType(relationship.label))))
+  return Array.from(
+    new Set(
+      relationships.map((relationship) =>
+        normalizeRelationshipType(relationship.label),
+      ),
+    ),
+  )
     .filter(Boolean)
     .sort((first, second) => first.localeCompare(second));
 }
 
 export function getGroupOptions(groups: Group[]) {
-  return [...groups].sort((first, second) => first.name.localeCompare(second.name));
+  return [...groups].sort((first, second) =>
+    first.name.localeCompare(second.name),
+  );
 }
 
 function normalizeRelationshipType(label: string) {

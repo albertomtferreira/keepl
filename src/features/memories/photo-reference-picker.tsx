@@ -6,81 +6,70 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/lib/auth/auth-context";
+import { MemoryPhoto } from "./memory-photo";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import {
+  connectGooglePhotosInPopup,
   createManualGooglePhotoReference,
-  getGooglePhotosIntegrationStatus,
-  subscribeGooglePhotos,
-  isGooglePhotosPickerAvailable,
-  launchGooglePhotosPicker,
   mergePhotoReferences,
+  pickGooglePhotos,
 } from "@/services/google/photos";
-import { connectGooglePhotos } from "@/services/google/photos/auth";
+import { useGooglePhotosState } from "@/services/google/photos/use-google-photos";
 import type { PhotoReference } from "@/types";
 
 const inputClassName =
-  "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
+  "h-10 w-full rounded-lg border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
 
 export function PhotoReferencePicker({
   photos,
   onChange,
 }: {
   photos: PhotoReference[];
-  onChange: (photos: PhotoReference[]) => void;
+  onChange: React.Dispatch<React.SetStateAction<PhotoReference[]>>;
 }) {
-  const { user } = useAuth();
   const { t } = useI18n();
-  const [photosStatus, setPhotosStatus] = useState(() =>
-    getGooglePhotosIntegrationStatus(),
-  );
-  useEffect(
-    () =>
-      subscribeGooglePhotos(() =>
-        setPhotosStatus(getGooglePhotosIntegrationStatus()),
-      ),
-    [],
-  );
+  const photosState = useGooglePhotosState();
+  const connected = photosState === "connected";
   const [externalId, setExternalId] = useState("");
   const [url, setUrl] = useState("");
   const [description, setDescription] = useState("");
-  const [connecting, setConnecting] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState<"connecting" | "picking" | null>(null);
+  const [progress, setProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const pickerAvailable = isGooglePhotosPickerAvailable();
 
   async function connectPhotos() {
-    setConnecting(true);
+    setBusy("connecting");
     setError(null);
-
     try {
-      await connectGooglePhotos(user);
-      setPhotosStatus(getGooglePhotosIntegrationStatus());
+      await connectGooglePhotosInPopup();
     } catch {
       setError(t("memoryForm", "photosConnectError"));
     } finally {
-      setConnecting(false);
+      setBusy(null);
     }
   }
 
   async function openPicker() {
-    if (!pickerAvailable) {
-      await connectPhotos();
-    }
-
+    setBusy("picking");
     setError(null);
-    setPicking(true);
-
     try {
-      const selected = await launchGooglePhotosPicker();
-      onChange(mergePhotoReferences(photos, selected));
+      const { photos: picked, failed } = await pickGooglePhotos((done, total) =>
+        setProgress({ done, total }),
+      );
+      onChange((current) => mergePhotoReferences(current, picked));
+      if (failed)
+        setError(t("memoryForm", "photosSomeFailed", { count: failed }));
     } catch {
-      setError(t("memoryForm", "photosRecovery"));
+      setError(t("memoryForm", "photosPickFailed"));
     } finally {
-      setPicking(false);
+      setBusy(null);
+      setProgress(null);
     }
   }
 
@@ -109,7 +98,7 @@ export function PhotoReferencePicker({
   }
 
   return (
-    <section className="space-y-4 rounded-lg border border-dashed bg-white p-4">
+    <section className="space-y-4 rounded-lg border border-dashed bg-card p-4">
       <div className="flex items-start gap-3">
         <PhotoIcon
           className="mt-0.5 size-4 text-muted-foreground"
@@ -118,16 +107,10 @@ export function PhotoReferencePicker({
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-medium">{t("memoryForm", "photos")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {photosStatus.state === "permission-required"
-              ? t("memoryForm", "photosPermissionRequired")
-              : t(
-                  "common",
-                  photosStatus.state === "connected"
-                    ? "connected"
-                    : "notConnected",
-                )}
-            . {t("memoryForm", "photosHint")}{" "}
-            {t("memoryForm", "photosRecovery")}
+            {connected
+              ? null
+              : `${t("memoryForm", "photosPermissionRequired")}. `}
+            {t("memoryForm", "photosHint")}
           </p>
         </div>
       </div>
@@ -136,15 +119,28 @@ export function PhotoReferencePicker({
         <Button
           type="button"
           variant="outline"
-          onClick={pickerAvailable ? openPicker : connectPhotos}
-          disabled={picking || connecting}
+          onClick={connected ? openPicker : connectPhotos}
+          disabled={
+            busy !== null ||
+            photosState === "loading" ||
+            photosState === "not-configured"
+          }
         >
           <PhotoIcon className="size-4" aria-hidden="true" />
-          {picking
-            ? t("memoryForm", "photosPicking")
-            : pickerAvailable
-              ? t("memoryForm", "openPhotosPicker")
-              : t("settings", "connectPhotos")}
+          <span aria-live="polite">
+            {progress
+              ? t("memoryForm", "photosSaving", {
+                  current: Math.min(progress.done + 1, progress.total),
+                  total: progress.total,
+                })
+              : busy === "picking"
+                ? t("memoryForm", "photosPicking")
+                : busy === "connecting"
+                  ? t("settings", "connecting")
+                  : connected
+                    ? t("memoryForm", "openPhotosPicker")
+                    : t("settings", "connectPhotos")}
+          </span>
         </Button>
       </div>
 
@@ -189,7 +185,16 @@ export function PhotoReferencePicker({
               key={`${photo.source}-${photo.externalId ?? index}`}
               className="flex items-center justify-between gap-3 rounded-md border p-3 text-sm"
             >
-              <span className="min-w-0 truncate">
+              {photo.storedPhotoId ? (
+                <span className="w-16 shrink-0 overflow-hidden rounded">
+                  <MemoryPhoto
+                    photo={photo}
+                    alt={photo.description || t("memoryForm", "photoReference")}
+                    className="aspect-square w-full object-cover"
+                  />
+                </span>
+              ) : null}
+              <span className="min-w-0 flex-1 truncate">
                 {photo.description ||
                   photo.externalId ||
                   t("memoryForm", "photoReference")}

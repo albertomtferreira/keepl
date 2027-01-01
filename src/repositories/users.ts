@@ -13,6 +13,7 @@ import {
   createFirestoreConverter,
   type FirestoreEntityData,
 } from "@/repositories/firestore-converter";
+import type { ReminderSettings } from "@/features/important-dates/reminder-settings";
 import type { UserProfile } from "@/types";
 
 export type UpsertUserProfileInput = Omit<
@@ -62,6 +63,17 @@ export class UserProfilesRepository {
     // document UID and immutable ownership without an extra listener round trip.
     await updateDoc(this.ref(userId), {
       locale,
+      ownerId: userId,
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  async updateReminders(
+    userId: string,
+    data: { reminderSettings?: ReminderSettings; timezone?: string },
+  ) {
+    await updateDoc(this.ref(userId), {
+      ...data,
       ownerId: userId,
       updatedAt: serverTimestamp(),
     });

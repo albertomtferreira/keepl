@@ -11,12 +11,15 @@ type NewMemoryPageProps = {
 
 export default async function NewMemoryPage(props: NewMemoryPageProps) {
   const searchParams = await props.searchParams;
-  const personId = typeof searchParams.personId === "string" ? searchParams.personId : undefined;
+  const personId =
+    typeof searchParams.personId === "string"
+      ? searchParams.personId
+      : undefined;
 
   return (
     <>
       <LocalizedPageHeader page="newMemory" />
-      <section className="rounded-lg border bg-white p-4 shadow-sm sm:p-6">
+      <section className="rounded-lg border bg-card p-4 shadow-sm sm:p-6">
         <MemoryForm preselectedPersonId={personId} />
       </section>
     </>

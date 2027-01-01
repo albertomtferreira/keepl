@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Assumed Data Model:
-// - users/{userId}: ownerId (string == userId, immutable), uid (optional string == userId), displayName (optional string <= 200), email (optional string <= 320), photoURL (optional string <= 2048), providerId (optional string <= 64), timezone (optional string <= 100), locale (optional enum en|pt|fr|es), onboardingCompletedAt (optional timestamp), createdAt (timestamp, immutable), updatedAt (timestamp)
+// - users/{userId}: ownerId (string == userId, immutable), uid (optional string == userId), displayName (optional string <= 200), email (optional string <= 320), photoURL (optional string <= 2048), providerId (optional string <= 64), timezone (optional string <= 100), reminderSettings (optional map: two rules per date category), locale (optional enum en|pt|fr|es), onboardingCompletedAt (optional timestamp), createdAt (timestamp, immutable), updatedAt (timestamp)
 // - googleContactLinks/{claimId}: ownerId (string == auth.uid, immutable), personId (string 1..256 referencing owned people/{personId})
 // - people/{documentId}: ownerId (immutable), displayName (1..200), firstName/lastName/nickname (optional <= 120), birthday (optional FlexibleDate map), phoneNumbers/emails (optional list <= 20), socialProfiles (optional list <= 30), groupIds (optional list <= 100), photo (optional PhotoReference map), source (enum manual|google-contacts|import|seed), sourceId (optional <= 256), googleContact (optional {accountId, resourceName}), archivedAt (optional null|timestamp), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
 // - groups/{documentId}: ownerId (immutable), name (1..120), description (optional <= 1000), color (optional <= 40), sortOrder (optional number), deletionPending (optional bool), createdAt (timestamp, immutable), updatedAt (timestamp)
@@ -15,6 +15,8 @@ rules_version = '2';
 // Access Matrix (single-owner private app; default deny everywhere else):
 // - users/{userId}: owner-only get (including missing doc for transactional upsert), create, update (immutable ownerId/createdAt), delete; list denied.
 // - googleContactLinks/{claimId}: owner-only get (including missing doc for transaction claim check), list, create/update (strict keys + verified owned people/{personId}), delete.
+// - notifications/{id}: server-created; owner-only get, list, delete and update of read to true.
+// - pushSubscriptions, googlePhotosConnections, reminderRuns, maintenance: server only, all client access denied.
 // - All 8 domain collections: owner-only get (including missing doc for transactional create/restore checks), list, create (ownerId == auth.uid + strict schema/size bounds), update (immutable ownerId/createdAt + strict schema/size bounds; deletion locks and reference removal are exempt from schema bounds), delete.
 
 service cloud.firestore {
@@ -94,6 +96,7 @@ service cloud.firestore {
         && value.keys().hasOnly([
           'source',
           'externalId',
+          'storedPhotoId',
           'url',
           'thumbnailUrl',
           'description',
@@ -105,6 +108,7 @@ service cloud.firestore {
         && value.keys().hasAll(['source'])
         && value.source in ['google-photos', 'external-url', 'contact-profile', 'manual-reference']
         && isOptionalString(value, 'externalId', 512)
+        && isOptionalString(value, 'storedPhotoId', 36)
         && isOptionalString(value, 'url', 8192)
         && isOptionalString(value, 'thumbnailUrl', 8192)
         && isOptionalString(value, 'description', 1000)
@@ -126,6 +130,33 @@ service cloud.firestore {
         && value.resourceName.matches('^people/[a-zA-Z0-9_-]+$');
     }
 
+    function isValidReminderRule(rule) {
+      return rule is map
+        && rule.keys().hasOnly(['enabled', 'daysBefore', 'time'])
+        && rule.keys().hasAll(['enabled', 'daysBefore', 'time'])
+        && rule.enabled is bool
+        && rule.daysBefore in [0, 1, 3, 7]
+        && rule.time is string
+        && rule.time.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidReminderRules(rules) {
+      return rules is list
+        && rules.size() == 2
+        && isValidReminderRule(rules[0])
+        && isValidReminderRule(rules[1]);
+    }
+
+    function isValidReminderSettings(settings) {
+      return settings is map
+        && settings.keys().hasOnly(['birthday', 'anniversary', 'holiday', 'custom'])
+        && settings.keys().hasAll(['birthday', 'anniversary', 'holiday', 'custom'])
+        && isValidReminderRules(settings.birthday)
+        && isValidReminderRules(settings.anniversary)
+        && isValidReminderRules(settings.holiday)
+        && isValidReminderRules(settings.custom);
+    }
+
     function isValidUser(data, userId) {
       return data.keys().hasOnly([
           'ownerId',
@@ -135,6 +166,7 @@ service cloud.firestore {
           'photoURL',
           'providerId',
           'timezone',
+          'reminderSettings',
           'locale',
           'onboardingCompletedAt',
           'createdAt',
@@ -148,6 +180,7 @@ service cloud.firestore {
         && isOptionalString(data, 'photoURL', 2048)
         && isOptionalString(data, 'providerId', 64)
         && isOptionalString(data, 'timezone', 100)
+        && (!('reminderSettings' in data) || isValidReminderSettings(data.reminderSettings))
         && (!('locale' in data) || data.locale in ['en', 'pt', 'fr', 'es'])
         && isOptionalTimestamp(data, 'onboardingCompletedAt')
         && isValidTimestamps(data);
@@ -383,6 +416,17 @@ service cloud.firestore {
         && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
         && isValidUser(request.resource.data, userId);
       allow delete: if ownsExistingDocument() && userId == request.auth.uid;
+    }
+
+    // Written only by the server, which bypasses rules. Owners may read, mark as
+    // read and delete. pushSubscriptions, googlePhotosConnections, reminderRuns
+    // and maintenance have no rule on purpose: no client may touch them.
+    match /notifications/{notificationId} {
+      allow get, list, delete: if ownsExistingDocument();
+      allow create: if false;
+      allow update: if ownsExistingDocument()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read == true;
     }
 
     // Derived uniqueness claims for Google contact links; no credentials or contact data.

@@ -113,7 +113,7 @@ export function MemoriesListClient() {
             onChange={(event) => setQuery(event.target.value)}
             aria-label={t("memoriesPage", "searchPlaceholder")}
             placeholder={t("memoriesPage", "searchPlaceholder")}
-            className="h-10 w-full rounded-lg border bg-white pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
+            className="h-10 w-full rounded-lg border bg-card pl-9 pr-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30"
           />
         </label>
         <Button asChild>
@@ -131,7 +131,7 @@ export function MemoriesListClient() {
           ))}
         </div>
       ) : (
-        <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed bg-white/70 p-8 text-center">
+        <div className="flex min-h-64 items-center justify-center rounded-lg border border-dashed bg-card/70 p-8 text-center">
           <div>
             <Library
               className="mx-auto mb-3 size-5 text-muted-foreground"

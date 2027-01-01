@@ -18,6 +18,10 @@ import { fieldLimits } from "@/lib/field-limits";
 import { useI18n } from "@/lib/i18n/i18n-context";
 import { memoriesRepository } from "@/repositories/memories";
 import { peopleRepository } from "@/repositories/people";
+import {
+  releaseStoredPhotos,
+  storedPhotoIds,
+} from "@/services/photos/stored-photos";
 import type { Memory, Person } from "@/types";
 import { dateInputValue } from "./memory-format";
 import { PhotoReferencePicker } from "./photo-reference-picker";
@@ -169,6 +173,10 @@ export function MemoryForm({
               ? values.description
               : deleteField(),
           });
+          const kept = new Set(storedPhotoIds(photos));
+          releaseStoredPhotos(
+            storedPhotoIds(memory.photos).filter((id) => !kept.has(id)),
+          );
           router.push(`/memories/${memory.id}`);
         } else {
           const id = await memoriesRepository.create(
@@ -286,7 +294,7 @@ export function MemoryForm({
               className={`${inputClassName} pl-9`}
             />
           </label>
-          <div className="grid max-h-64 gap-2 overflow-auto rounded-lg border bg-white p-2">
+          <div className="grid max-h-64 gap-2 overflow-auto rounded-lg border bg-card p-2">
             {filteredPeople.length ? (
               filteredPeople.map((person) => (
                 <label
@@ -339,7 +347,7 @@ export function MemoryForm({
 }
 
 const inputClassName =
-  "h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
+  "h-10 w-full rounded-lg border bg-card px-3 text-sm outline-none transition focus:border-primary focus:ring-3 focus:ring-ring/30";
 
 function Field({
   children,

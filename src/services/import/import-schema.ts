@@ -61,6 +61,7 @@ const photo = z
       "manual-reference",
     ]),
     externalId: text.optional(),
+    storedPhotoId: z.uuid().toLowerCase().optional(),
     url: text.optional(),
     thumbnailUrl: text.optional(),
     description: text.optional(),
@@ -221,5 +222,7 @@ export const portableExportSchema = z
         ),
       )
       .strict(),
+    // Optional so exports made before photos were stored still import.
+    photoFiles: z.record(z.uuid(), z.base64()).optional(),
   })
   .strict();

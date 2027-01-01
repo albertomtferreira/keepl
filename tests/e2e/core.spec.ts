@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 import { readFile } from "node:fs/promises";
-import { signIn, addPerson, fillDate } from "./helpers";
+import { signOut, signIn, addPerson, fillDate } from "./helpers";
 import { createTranslator } from "../../src/lib/i18n/translate";
 
 test("protected routes, sign-in, writes, import confirmation, locales and account isolation", async ({
@@ -245,7 +245,7 @@ test("protected routes, sign-in, writes, import confirmation, locales and accoun
       }),
     ).toBeVisible();
   }
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page);
   await expect(page).toHaveURL(/\/login/);
   await page.goto("/login");
   await signIn(page, `${run}-second`);

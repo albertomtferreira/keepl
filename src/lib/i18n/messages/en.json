@@ -3,7 +3,12 @@
     "settings": "Settings",
     "signOut": "Sign out",
     "opening": "Opening Keepl",
-    "skipToContent": "Skip to main content"
+    "skipToContent": "Skip to main content",
+    "account": "Account menu",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "Same as device"
   },
   "nav": {
     "home": "Home",
@@ -15,7 +20,8 @@
     "settings": "Settings",
     "graph": "Graph",
     "primaryNavigation": "Primary navigation",
-    "mobileNavigation": "Mobile navigation"
+    "mobileNavigation": "Mobile navigation",
+    "notifications": "Notifications"
   },
   "common": {
     "tooLong": "Use {max} characters or fewer",
@@ -68,7 +74,9 @@
     "contactsTitle": "Google Contacts",
     "contactsDescription": "Import selected contacts and review Google updates.",
     "privacyTitle": "Privacy policy",
-    "privacyDescription": "How Keepl handles your information."
+    "privacyDescription": "How Keepl handles your information.",
+    "notificationsTitle": "Notifications",
+    "notificationsDescription": "Reminders Keepl has sent you in the last 60 days."
   },
   "home": {
     "people": "People",
@@ -146,12 +154,10 @@
     "searchPeople": "Search people",
     "noPeopleFound": "No people found.",
     "photos": "Photos",
-    "photosPermissionRequired": "Google Photos needs permission",
-    "photosHint": "Keepl saves references and metadata, not photo files.",
+    "photosPermissionRequired": "Google Photos is not connected",
+    "photosHint": "Keepl saves a private copy of each photo you pick.",
     "openPhotosPicker": "Open picker",
     "photosPicking": "Waiting for selection...",
-    "photosPickerUnavailable": "The Google Photos picker is not available yet. Add a reference manually for now.",
-    "photosPickerError": "Could not finish the Google Photos picker flow.",
     "photosConnectError": "Could not connect Google Photos.",
     "photosExternalId": "Google Photos media ID",
     "photosExternalIdRequired": "Add a Google Photos media ID first.",
@@ -160,8 +166,7 @@
     "addPhotoReference": "Add reference",
     "removePhotoReference": "Remove photo reference",
     "photoReference": "Photo reference",
-    "photoReferenceSaved": "Reference saved. Google Photos links may expire.",
-    "photoUnavailable": "This photo is expired or unavailable. Reopen Google Photos to refresh it.",
+    "photoReferenceSaved": "Saved in Keepl",
     "expandPhoto": "Expand photo",
     "photoViewer": "Photo viewer",
     "photoViewerCount": "{current} of {total}",
@@ -175,7 +180,13 @@
     "validationTitle": "Title is required",
     "validationStartDate": "Start date is required",
     "validationEndDate": "End date must be after the start date",
-    "photosRecovery": "Connect Google Photos again if access expires. If a photo is unavailable, edit the memory, select it again, and save to refresh its reference. You can cancel and retry the picker; allow popups if it is blocked."
+    "photosSaving": "Saving photo {current} of {total}...",
+    "photosSomeFailed": "Photos not saved: {count}. Pick them again to retry.",
+    "photosPickFailed": "No photos were added. Allow popups for Keepl if the window did not open, then try again.",
+    "photoLinkOnly": "Link only, no saved copy",
+    "photoNeedsRepick": "Google’s link to this photo has expired. Edit the memory and pick the photo again to save a copy.",
+    "photoLoadError": "Could not load this photo.",
+    "photoLoading": "Loading photo..."
   },
   "searchPage": {
     "scopeAll": "All",
@@ -263,9 +274,9 @@
     "contactsPermission": "Google Contacts needs permission",
     "contactsPermissionDetail": "Connect explicitly to import selected contacts and review updates. Contact access is not requested during sign-in.",
     "photosConnected": "Google Photos connected",
-    "photosConnectedDetail": "Keepl can launch the Google Photos picker. Selected photos are saved as references only.",
-    "photosPermission": "Google Photos needs permission",
-    "photosPermissionDetail": "Photo references are supported, but Google Photos access is intentionally separate from sign-in.",
+    "photosConnectedDetail": "You stay connected until you disconnect. Keepl saves a private copy of each photo you pick.",
+    "photosPermission": "Google Photos is not connected",
+    "photosPermissionDetail": "Connect once to pick photos for your memories. Keepl only sees the photos you pick.",
     "connectPhotos": "Connect Photos",
     "disconnectPhotos": "Disconnect Photos",
     "connecting": "Connecting...",
@@ -273,11 +284,13 @@
     "neutralDetail": "This area is available in settings without any additional external connection.",
     "calendarPermission": "Google Calendar needs permission",
     "calendarPermissionDetail": "Calendar reminders are planned, but calendar access is not requested during sign-in.",
-    "notificationPermission": "Browser permission not requested",
-    "notificationPermissionDetail": "Reminder notifications will ask only when notification features are enabled.",
     "progressivePermissions": "Progressive permissions",
-    "progressivePermissionsDetail": "Google sign-in only handles authentication. Contacts and Photos require separate opt-in session connections, and Calendar or browser notifications remain separate.",
-    "photosLocalDisconnect": "Disconnect clears Photos access in this Keepl session. It does not revoke Google permission or delete saved references. To revoke permission, use your Google Account settings. Reconnect after reloading Keepl."
+    "progressivePermissionsDetail": "Signing in only identifies you. Contacts, Photos and alerts are each turned on separately, only when you choose.",
+    "photosLocalDisconnect": "Disconnecting keeps the photos already saved in your memories. To also remove Keepl’s permission at Google, use your Google Account settings.",
+    "photosNotConfigured": "Google Photos is not set up on this Keepl server yet.",
+    "photosStatusError": "Could not check the Google Photos connection.",
+    "photosChecking": "Checking connection...",
+    "photosDisconnectError": "Could not disconnect Google Photos."
   },
   "graphPage": {
     "title": "Relationship graph",
@@ -297,7 +310,7 @@
   "exportImportPage": {
     "importLimitError": "{collection}, record {record}: “{field}” is over the limit of {max}. Shorten it in the file and try again. No records were written.",
     "exportTitle": "Export your data",
-    "exportDescription": "Download a versioned JSON file containing only records owned by your signed-in Keepl account.",
+    "exportDescription": "Download a file with your Keepl records, including the photos saved in your memories.",
     "downloadJson": "Download JSON",
     "exporting": "Preparing export...",
     "exportSuccess": "Export downloaded.",
@@ -332,7 +345,9 @@
     "showRecords": "Show records ({count})",
     "hideRecords": "Hide records",
     "showMoreRecords": "Show {count} more",
-    "noMatchingRecords": "No records match your filter."
+    "noMatchingRecords": "No records match your filter.",
+    "exportPhotosMissing": "Export downloaded. Photos that could not be included: {count}.",
+    "photosInFile": "{count} saved photos in this file. Only those used by selected records are restored."
   },
   "personProfile": {
     "loading": "Loading person...",
@@ -552,11 +567,11 @@
     "useTitle": "How we use information",
     "useBody": "We use this information to authenticate you, save and display your records, provide search and reminders within the app, and perform imports, exports and updates you request. Keepl does not sell your personal information, use it for advertising, or send your records to AI services in this version.",
     "googleTitle": "Optional Google access",
-    "googleBody": "Contacts access is read-only and requested separately from sign-in. Keepl reads contact information for browsing and saves only contacts or fields you confirm. Refreshes are user-triggered and never edit your Google contacts. Google Photos access lets you select media; Keepl saves references and metadata. Selected media may pass through the app to display or download it, but Keepl does not upload photo binaries to Firebase Storage. Contacts and Photos access tokens are held in memory for the session, expire, and are excluded from backups.",
+    "googleBody": "Contacts access is read-only and requested separately from sign-in. Keepl reads contact information for browsing and saves only contacts or fields you confirm. Refreshes are user-triggered and never edit your Google contacts. Google Photos access only covers the media you select. Keepl saves a private copy of each selected photo, or a still image for videos, so your memories keep working. To keep you connected, Keepl stores an encrypted Google Photos credential on its server until you disconnect. Contacts credentials are held in memory for the session. No credentials are included in backups.",
     "storageTitle": "Storage and service providers",
-    "storageBody": "Firebase Authentication and Cloud Firestore provide sign-in and database storage. Vercel hosts the application. These providers process information needed to operate their services and may collect technical logs, including IP addresses and request details. Data may be processed outside your country. Account-based access rules protect records; Keepl does not currently provide end-to-end encryption.",
+    "storageBody": "Firebase Authentication, Cloud Firestore and Cloud Storage provide sign-in, database and photo storage. Vercel or Google Cloud hosts the application. If you turn on alerts, the push service of your browser or phone maker delivers them, with their content encrypted. These providers process information needed to operate their services and may collect technical logs, including IP addresses and request details. Data may be processed outside your country. Account-based access rules protect records; Keepl does not currently provide end-to-end encryption.",
     "deviceTitle": "Your device",
-    "deviceBody": "Keepl uses browser storage for authentication and language preferences, and a service worker caches app assets. The app does not intentionally cache personal API responses through its service worker. Exported backup files and downloaded media remain on your device until you remove them.",
+    "deviceBody": "Keepl uses browser storage for authentication, language, theme and reminder preferences, and a service worker caches app assets and shows alerts. If you turn on alerts, Keepl stores this device’s push address until you turn them off or sign out. Reminder times and your time zone are saved to your account. The app does not intentionally cache personal API responses through its service worker. Exported backup files and downloaded media remain on your device until you remove them.",
     "controlTitle": "Your choices",
     "controlBody": "You can edit or delete records and export your data using Keepl’s data tools. Disconnecting an integration stops use of its session credentials but does not delete previously saved records. You can revoke Google access in your Google Account settings; this may affect other Google permissions granted to Keepl. Contact the project maintainer to request account or associated-data deletion. Only store other people’s information when you have an appropriate reason and permission where required.",
     "retentionTitle": "Retention",
@@ -569,8 +584,8 @@
     "contactBody": "For privacy questions or data-deletion requests, contact the Keepl project maintainer at"
   },
   "dateReminders": {
-    "enabled": "In-app reminders enabled",
-    "settingsDetail": "In-app reminders appear after the selected time while Keepl is open. Settings apply to this browser and account.",
+    "enabled": "Reminders inside Keepl are on",
+    "settingsDetail": "Due reminders appear on Home and Upcoming. Turn on alerts above to also receive them on this device.",
     "title": "Reminders for today",
     "description": "Reminders matching your selected schedule."
   },
@@ -593,7 +608,7 @@
   },
   "reminderSettings": {
     "title": "Reminder schedules",
-    "detail": "In-app reminders appear after the selected time while Keepl is open. Settings apply to this browser and account.",
+    "detail": "Choose when to be reminded. These times apply to your account on every device.",
     "timezone": "Timezone: {timezone}",
     "first": "First reminder",
     "second": "Second reminder",
@@ -614,5 +629,34 @@
     "year": "Year",
     "hint": "Leave the year unchecked if it is unknown.",
     "invalidDate": "Enter a valid date"
+  },
+  "notifications": {
+    "title": "Phone and browser alerts",
+    "detail": "Get reminders on this device even when Keepl is closed. Turn it on separately on each device.",
+    "on": "On for this device",
+    "off": "Off for this device",
+    "turnOn": "Turn on alerts",
+    "turnOff": "Turn off alerts",
+    "sendTest": "Send a test",
+    "testSent": "Test sent. It should arrive in a few seconds.",
+    "testFailed": "The test could not be delivered. Turn alerts off and on again, then retry.",
+    "blocked": "Alerts are blocked for Keepl. Allow notifications in your browser or phone settings, then come back.",
+    "installFirst": "On iPhone and iPad, first tap Share, then Add to Home Screen. Open Keepl from there to turn on alerts.",
+    "unsupported": "This browser does not support alerts.",
+    "notConfigured": "Alerts are not set up on this Keepl server yet.",
+    "error": "Could not change alerts on this device. Please try again.",
+    "testTitle": "Keepl alerts are working",
+    "testBody": "You will get your reminders here.",
+    "empty": "No notifications yet.",
+    "loadError": "Could not load notifications.",
+    "markAllRead": "Mark all as read",
+    "viewAll": "View all",
+    "unread": "Unread",
+    "unreadCount": "Notifications, {count} unread",
+    "remove": "Delete notification"
+  },
+  "photosConnected": {
+    "success": "Google Photos is connected. You can close this window.",
+    "failed": "Google Photos was not connected. Close this window and try again."
   }
 }
